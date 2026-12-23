@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { displayName } from '../lib/format';
 import { CLASS_LABEL, t } from '../lib/i18n';
-import { data } from '../services/data';
+import { data, useStore } from '../services/data';
 import type { ClassId, Student } from '../types';
 import { Button, Field, Input, Modal, Select } from './ui';
 
@@ -15,6 +15,7 @@ export function StudentForm({ open, onClose, student, klass }: { open: boolean; 
 }
 
 function Form({ student, klass, onClose }: { student?: Student; klass: ClassId; onClose: () => void }) {
+  const { db } = useStore();
   const [gender, setGender] = useState(student?.gender ?? 'P');
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -23,6 +24,7 @@ function Form({ student, klass, onClose }: { student?: Student; klass: ClassId; 
     const get = (k: string) => String(f.get(k) ?? '').trim();
     const next = {
       id: student?.id,
+      parentId: get('parentId') || undefined,
       klass: get('klass') as ClassId,
       name: get('name'),
       hanzi: get('hanzi') || undefined,
@@ -79,6 +81,12 @@ function Form({ student, klass, onClose }: { student?: Student; klass: ClassId; 
         {text('mPhone', 'HP Ibu', student?.mother.phone, { type: 'tel' })}
       </div>
       {text('homePhone', 'Tlp Rumah', student?.homePhone, { type: 'tel' })}
+      <Field label={t('Akun keluarga (yang boleh melihat anak ini)', 'Family account (who may follow this child)')}>
+        <Select name="parentId" defaultValue={student?.parentId ?? ''}>
+          <option value="">{t('Otomatis dari nomor HP', 'Automatic, by phone number')}</option>
+          {db.parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </Select>
+      </Field>
       <Button type="submit" className="w-full">{t('Simpan', 'Save')}</Button>
     </form>
   );

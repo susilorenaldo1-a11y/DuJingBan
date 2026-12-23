@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { toast } from 'sonner';
 import type {
   Attendance,
   Badge,
@@ -11,6 +12,7 @@ import type {
   Role,
   ScoreKey,
   Session,
+  Staff,
   StaffAttendance,
   StaffRole,
   Student,
@@ -19,15 +21,19 @@ import type {
   TaskStatus,
 } from '../types';
 import { today } from '../lib/dates';
-import { normalizePhone } from '../lib/phone';
+import { t } from '../lib/i18n';
 import { can, type Action } from './permissions';
-import { activeSunday, recordKey } from './scope';
+import { isShared, RejectedError, remote } from './remote';
+import { activeSunday, familyByPhone, recordKey } from './scope';
 import { createSeed, DB_VERSION, standardTasks } from './seed';
+import { diff, emptyDb, fromSnapshot, type Snapshot } from './sync';
 
 /**
- * The only place that writes data. Each write names the permission it needs, so moving to
- * Supabase means replacing the bodies below and turning those checks into row-level policies.
- * In this version everything lives in one browser: the checks shape the app, they are not security.
+ * The only place that writes data. Each write names the permission it needs.
+ *
+ * With Supabase settings (`isShared`) a write shows at once, then its row changes are sent to the
+ * server, whose row-level policies have the final say. Without them this is a demo: sample data
+ * lives in one browser, and the permission checks shape the app but are not security.
  */
 
 const DB_KEY = 'djb.db';
@@ -52,19 +58,44 @@ const write = (key: string, value: unknown) => {
 
 const loadDb = (): Database => {
   const saved = read<Database>(DB_KEY);
-  // Version 2 added the teachers' own attendance. Everything already entered is kept.
-  if (saved?.version === 1) return { ...saved, version: DB_VERSION, staffAttendance: createSeed().staffAttendance };
+  // Version 2 added the teachers' own attendance, version 3 access codes and family links. Everything already entered is kept.
+  if (saved && saved.version < DB_VERSION) {
+    const seed = createSeed();
+    return {
+      ...saved,
+      version: DB_VERSION,
+      staffAttendance: saved.staffAttendance ?? seed.staffAttendance,
+      staff: seed.staff,
+      students: saved.students.map((x) => ({ ...x, parentId: familyByPhone(saved.parents, x)?.id })),
+    };
+  }
   return saved?.version === DB_VERSION ? saved : createSeed();
 };
+
+type Access = 'loading' | 'unreachable' | 'signed-out' | 'signed-in';
 
 interface State {
   db: Database;
   session: Session;
+  access: Access;
+  /** Who is signed in. Undefined in the demo. */
+  me?: Snapshot['me'];
+  /** True while changes on this device have not reached the server because the connection failed. */
+  offline: boolean;
 }
 
+const savedSession = read<Session>(SESSION_KEY) ?? { role: 'head', lang: 'id' };
+
 let state: State = {
-  db: loadDb(),
-  session: read<Session>(SESSION_KEY) ?? { role: 'head', lang: 'id' },
+  db: isShared ? emptyDb() : loadDb(),
+  session: savedSession,
+  access: isShared ? 'loading' : 'signed-in',
+  offline: false,
+};
+
+const update = (changes: Partial<State>) => {
+  state = { ...state, ...changes };
+  emit();
 };
 
 const listeners = new Set<() => void>();
@@ -81,6 +112,7 @@ const flush = () => {
 const patch = (changes: Partial<Database>) => {
   state = { ...state, db: { ...state.db, ...changes } };
   emit();
+  if (isShared) return schedulePush(PUSH_DELAY);
   // Saving after paint keeps taps instant.
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 120);
@@ -92,7 +124,129 @@ const setSession = (changes: Partial<Session>) => {
   emit();
 };
 
-if (typeof window !== 'undefined') {
+/* ---------- Shared data ---------- */
+
+/** Long enough to send a typed sentence as one change, short enough to feel immediate. */
+const PUSH_DELAY = 500;
+const CHECK_EVERY = { staff: 8_000, parent: 60_000 };
+
+/** The data as the server last confirmed it. Anything different in `state.db` still has to be sent. */
+let confirmed = state.db;
+let revision: number | null = null;
+let pushTimer: ReturnType<typeof setTimeout> | undefined;
+let retryDelay = 2_000;
+let pushing = false;
+
+const unsent = () => state.db !== confirmed;
+
+const schedulePush = (delay: number) => {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => void push(), delay);
+};
+
+const push = async () => {
+  if (pushing) return;
+  clearTimeout(pushTimer);
+  pushing = true;
+  try {
+    while (unsent()) {
+      const target = state.db;
+      await remote.apply(diff(confirmed, target));
+      confirmed = target;
+    }
+    retryDelay = 2_000;
+    if (state.offline) update({ offline: false });
+  } catch (error) {
+    if (error instanceof RejectedError) {
+      toast.error(t('Perubahan ditolak dan tidak disimpan. Data terbaru dimuat ulang.', 'The change was refused and not saved. The latest data was reloaded.'));
+      await reload(true).catch(() => update({ access: 'unreachable' }));
+    } else {
+      // Kept on screen and sent again: every change is safe to repeat.
+      update({ offline: true });
+      schedulePush(retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 30_000);
+    }
+    return;
+  } finally {
+    pushing = false;
+  }
+  await checkForNews();
+};
+
+const signedOut = () => {
+  clearTimeout(pushTimer);
+  revision = null;
+  confirmed = emptyDb();
+  update({ db: confirmed, me: undefined, access: 'signed-out', offline: false });
+};
+
+/** The roles this person can open. Teachers swap between MC and Fu MC, because the roster changes every week. */
+export const rolesFor = (me: State['me']): Role[] =>
+  !me ? ['head', 'mc', 'fumc', 'parent'] : me.kind === 'head' ? ['head', 'mc', 'fumc'] : me.kind === 'teacher' ? ['mc', 'fumc'] : ['parent'];
+
+const startingRole = (me: Snapshot['me'], db: Database): Role => {
+  if (me.kind !== 'teacher') return me.kind;
+  return db.sundays.length && activeSunday(db).mcId === me.id ? 'mc' : 'fumc';
+};
+
+/** Unless forced, local changes made while loading win and the next check loads again. */
+const reload = async (force = false) => {
+  const before = state.db;
+  const snapshot = await remote.load();
+  if (!snapshot) return signedOut();
+  if (!force && (state.db !== before || unsent())) return;
+  revision = snapshot.revision;
+  confirmed = fromSnapshot(snapshot);
+  const { me } = snapshot;
+  const known = state.me?.id === me.id && rolesFor(me).includes(state.session.role);
+  const session: Session = {
+    lang: state.session.lang,
+    role: known ? state.session.role : startingRole(me, confirmed),
+    parentId: me.kind === 'parent' ? me.id : undefined,
+  };
+  update({ db: confirmed, me, session, access: 'signed-in' });
+};
+
+let checking = false;
+const checkForNews = async () => {
+  if (checking || pushing || state.access !== 'signed-in' || unsent()) return;
+  checking = true;
+  try {
+    const latest = await remote.revision();
+    if (latest === null) signedOut();
+    else if (latest !== revision) await reload();
+    if (state.offline) update({ offline: false });
+  } catch {
+    if (!state.offline) update({ offline: true });
+  } finally {
+    checking = false;
+  }
+};
+
+const start = async () => {
+  update({ access: 'loading' });
+  try {
+    if (await remote.hasSession()) await reload(true);
+    else signedOut();
+  } catch {
+    update({ access: 'unreachable' });
+  }
+};
+
+if (typeof window !== 'undefined' && isShared) {
+  void start();
+  let lastCheck = Date.now();
+  setInterval(() => {
+    const every = state.me?.kind === 'parent' ? CHECK_EVERY.parent : CHECK_EVERY.staff;
+    if (document.hidden || Date.now() - lastCheck < every) return;
+    lastCheck = Date.now();
+    void checkForNews();
+  }, 2_000);
+  const wake = () => (unsent() ? void push() : void checkForNews());
+  window.addEventListener('online', wake);
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('beforeunload', (e) => unsent() && e.preventDefault());
+} else if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flush);
   document.addEventListener('visibilitychange', () => document.hidden && flush());
   // Keep two open tabs in step.
@@ -130,23 +284,42 @@ const upsert = <T extends { id: string }>(list: T[], item: T): T[] =>
 export type Draft<T extends { id: string }> = Omit<T, 'id'> & { id?: string };
 const withId = <T extends { id: string }>(draft: Draft<T>): T => ({ ...draft, id: draft.id ?? uid() }) as T;
 
-/** Gives a new family its own code. Siblings share one account because they share a phone number. */
-const withParentAccount = (parents: ParentAccount[], { mother, father }: Student): ParentAccount[] => {
-  const phones = [mother.phone, father.phone].map(normalizePhone).filter(Boolean);
-  if (!phones.length || parents.some((p) => phones.includes(normalizePhone(p.phone)))) return parents;
-  const guardian = mother.phone ? mother : father;
-  return [...parents, { id: uid(), name: guardian.name, phone: guardian.phone, code: uid().slice(-6).toUpperCase() }];
+const demoCode = () => uid().slice(-6).toUpperCase();
+
+/** Links a child to a family account by phone number, and opens an account when there is none yet. */
+const withFamily = (parents: ParentAccount[], student: Student): { parents: ParentAccount[]; student: Student } => {
+  if (student.parentId) return { parents, student };
+  const known = familyByPhone(parents, student);
+  if (known) return { parents, student: { ...student, parentId: known.id } };
+  const guardian = student.mother.phone ? student.mother : student.father;
+  if (!guardian.phone) return { parents, student };
+  // On the shared server the real code is made there.
+  const account = { id: uid(), name: guardian.name || student.name, phone: guardian.phone, code: isShared ? '' : demoCode() };
+  return { parents: [...parents, account], student: { ...student, parentId: account.id } };
 };
 
 export const data = {
   getState: () => state,
 
   /* Session */
-  setRole: (role: Role) => setSession({ role, parentId: undefined }),
+  setRole: (role: Role) => rolesFor(state.me).includes(role) && setSession({ role, parentId: undefined }),
   setLang: (lang: Session['lang']) => setSession({ lang }),
   signInParent: (parentId: string) => setSession({ role: 'parent', parentId }),
   signOutParent: () => setSession({ parentId: undefined }),
-  resetDemo: () => patch(createSeed()),
+  resetDemo: () => !isShared && patch(createSeed()),
+  retry: start,
+  /** False when the code is wrong. Throws when the server cannot be reached. */
+  async signIn(code: string): Promise<boolean> {
+    if (!(await remote.signIn(code))) return false;
+    await reload(true);
+    return true;
+  },
+  async signOut() {
+    await push();
+    if (unsent()) throw new Error('Unsent changes');
+    await remote.signOut();
+    signedOut();
+  },
 
   /* Agenda */
   updateSunday(date: DayKey, changes: Partial<Pick<Sunday, 'kind' | 'event' | 'topic' | 'mcId' | 'fuMcId'>>) {
@@ -269,8 +442,8 @@ export const data = {
   /* Students */
   saveStudent(draft: Draft<Student>) {
     allow('student.edit');
-    const student = withId<Student>(draft);
-    patch({ students: upsert(state.db.students, student), parents: withParentAccount(state.db.parents, student) });
+    const { parents, student } = withFamily(state.db.parents, withId<Student>(draft));
+    patch({ students: upsert(state.db.students, student), parents });
   },
   deleteStudent(id: string) {
     allow('student.edit');
@@ -312,11 +485,56 @@ export const data = {
     patch({ kas: state.db.kas.filter((k) => k.id !== id) });
   },
 
+  /* Access and settings */
+  saveStaff(draft: Draft<Staff>) {
+    allow('access.manage');
+    const staff = withId<Staff>({ ...draft, code: draft.code ?? (isShared ? undefined : demoCode()) });
+    patch({ staff: upsert(state.db.staff, staff) });
+  },
+  deleteStaff(id: string) {
+    allow('access.manage');
+    const { db } = state;
+    const clear = (x?: string) => (x === id ? undefined : x);
+    patch({
+      staff: db.staff.filter((s) => s.id !== id),
+      sundays: db.sundays.map((s) => (s.mcId === id || s.fuMcId === id ? { ...s, mcId: clear(s.mcId), fuMcId: clear(s.fuMcId) } : s)),
+      tasks: db.tasks.map((x) => (x.assigneeId === id ? { ...x, assigneeId: undefined } : x)),
+      staffAttendance: Object.fromEntries(Object.entries(db.staffAttendance).filter(([k]) => !k.endsWith(`|${id}`))),
+    });
+  },
+  deleteFamily(id: string) {
+    allow('access.manage');
+    const { db } = state;
+    patch({
+      parents: db.parents.filter((p) => p.id !== id),
+      students: db.students.map((s) => (s.parentId === id ? { ...s, parentId: undefined } : s)),
+      parentMessages: db.parentMessages.filter((m) => m.parentId !== id),
+    });
+  },
+  /** Makes the old code useless and signs that person out on every device. */
+  async resetCode(kind: 'staff' | 'parent', id: string) {
+    allow('access.manage');
+    if (isShared) {
+      await remote.resetCode(kind, id);
+      return checkForNews();
+    }
+    const renew = <T extends { id: string }>(list: T[]) => list.map((x) => (x.id === id ? { ...x, code: demoCode() } : x));
+    patch(kind === 'staff' ? { staff: renew(state.db.staff) } : { parents: renew(state.db.parents) });
+  },
+  saveSettings(changes: Pick<Database, 'teacherPhone' | 'kasOpening'>) {
+    allow('access.manage');
+    patch(changes);
+  },
+
   /* Parents */
-  sendParentMessage(studentId: string, text: string) {
+  async sendParentMessage(studentId: string, text: string) {
     allow('message.send');
     const { parentId } = state.session;
     if (!parentId || !text.trim()) return;
+    if (isShared) {
+      await remote.sendMessage(uid(), studentId, text.trim(), today());
+      return checkForNews();
+    }
     patch({ parentMessages: [...state.db.parentMessages, { id: uid(), parentId, studentId, text: text.trim(), date: today() }] });
   },
 

@@ -156,21 +156,34 @@ function Child({ child, view, preview }: { child: ParentChild; view: ParentView;
 
 function MessageTeacher({ child, view, preview }: { child: ParentChild; view: ParentView; preview?: boolean }) {
   const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    setSending(true);
+    try {
+      await data.sendParentMessage(child.id, text);
+      setText('');
+      toast(t('Catatan disimpan untuk guru.', 'Note saved for the teacher.'));
+    } catch {
+      toast.error(t('Belum terkirim. Periksa koneksi lalu coba lagi.', 'Not sent. Check your connection and try again.'));
+    } finally {
+      setSending(false);
+    }
+  };
   return (
     <Card>
       <h2 className="mb-2 text-lg font-bold">{t('Pesan untuk guru', 'Message the teacher')}</h2>
-      <Textarea value={text} onChange={(e) => setText(e.target.value)} disabled={preview} aria-label={t('Pesan untuk guru', 'Message the teacher')} placeholder={t(`Pertanyaan tentang ${shortName(child)}`, `A question about ${shortName(child)}`)} />
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} disabled={preview} aria-label={t('Pesan untuk guru', 'Message the teacher')} placeholder={t(`Pertanyaan tentang ${shortName(child)}`, `A question about ${shortName(child)}`)} />
       {preview ? <p className="mt-1 text-sm text-soft">{t('Hanya orang tua yang bisa menulis di sini.', 'Only parents can write here.')}</p> : (
         <div className="mt-2 flex flex-wrap gap-2">
           <Button
             variant="quiet"
             className="flex-1"
-            disabled={!text.trim()}
-            onClick={() => { data.sendParentMessage(child.id, text); setText(''); toast(t('Catatan disimpan untuk guru.', 'Note saved for the teacher.')); }}
+            disabled={sending || !text.trim()}
+            onClick={send}
           >
             {t('Simpan catatan', 'Save note')}
           </Button>
-          <a className={buttonClass('primary', 'flex-1')} target="_blank" rel="noreferrer" href={waLink(view.teacherPhone, `Halo, saya ${view.parent.name}, orang tua ${displayName(child)}. ${text}`)}><MessageCircle size={18} /> WhatsApp</a>
+          {view.teacherPhone && <a className={buttonClass('primary', 'flex-1')} target="_blank" rel="noreferrer" href={waLink(view.teacherPhone, `Halo, saya ${view.parent.name}, orang tua ${displayName(child)}. ${text}`)}><MessageCircle size={18} /> WhatsApp</a>}
         </div>
       )}
       {child.messages.length > 0 && <ul className="mt-3 divide-y divide-line">{child.messages.map((m) => <li key={m.id} className="py-2"><span className="text-sm text-soft">{formatDay(m.date, getLang(), 'short')}</span><br />{m.text}</li>)}</ul>}

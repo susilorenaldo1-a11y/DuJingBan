@@ -21,7 +21,7 @@ import { recordKey } from './scope';
  * 0800-0000-…, which cannot belong to a WhatsApp account. Never commit real records.
  */
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** Small deterministic generator, so the demo looks the same on every device. */
 const random = (seed: number) => () => {
@@ -32,12 +32,12 @@ const random = (seed: number) => () => {
 };
 
 const STAFF = [
-  { id: 'mira', name: 'Ce Mira' },
-  { id: 'hendra', name: 'Ko Hendra' },
-  { id: 'fonny', name: 'Ce Fonny' },
-  { id: 'bayu', name: 'Ko Bayu' },
-  { id: 'tasya', name: 'Ce Tasya' },
-  { id: 'reno', name: 'Ko Reno' },
+  { id: 'mira', name: 'Ce Mira', isHead: true, code: 'GURU-MIRA' },
+  { id: 'hendra', name: 'Ko Hendra', isHead: false, code: 'GURU-HENDRA' },
+  { id: 'fonny', name: 'Ce Fonny', isHead: false, code: 'GURU-FONNY' },
+  { id: 'bayu', name: 'Ko Bayu', isHead: false, code: 'GURU-BAYU' },
+  { id: 'tasya', name: 'Ce Tasya', isHead: false, code: 'GURU-TASYA' },
+  { id: 'reno', name: 'Ko Reno', isHead: false, code: 'GURU-RENO' },
 ];
 
 const TOPICS: Record<string, string> = {
@@ -174,6 +174,7 @@ const ENCOURAGEMENT = [
 const buildStudents = (): Student[] =>
   ROWS.map(([klass, f, name, hanzi, nickname, gender, dob, grade, tickets], i) => ({
     id: `s${i + 1}`,
+    parentId: f.key.toLowerCase(),
     klass,
     name,
     hanzi,

@@ -8,6 +8,10 @@ export type DayKey = string;
 export interface Staff {
   id: string;
   name: string;
+  /** Ketua: full access. */
+  isHead: boolean;
+  /** Personal sign-in code. Only the Ketua receives it. */
+  code?: string;
 }
 
 export type SundayKind = 'regular' | 'special' | 'holiday';
@@ -34,6 +38,8 @@ export interface Guardian {
 
 export interface Student {
   id: string;
+  /** The family account that may follow this child. */
+  parentId?: string;
   klass: ClassId;
   name: string;
   hanzi?: string;
@@ -153,6 +159,7 @@ export interface ParentAccount {
   id: string;
   name: string;
   phone: string;
+  /** Family sign-in code. Empty unless the Ketua is signed in. */
   code: string;
 }
 
