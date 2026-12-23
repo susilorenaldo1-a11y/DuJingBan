@@ -1,0 +1,209 @@
+import type {
+  Attendance,
+  Badge,
+  BadgeAward,
+  ClassId,
+  Database,
+  DayKey,
+  ParentAccount,
+  Role,
+  ScoreKey,
+  Scores,
+  StarEvent,
+  Student,
+  Sunday,
+  SundayStatus,
+  Task,
+} from '../types';
+import { SCORE_KEYS } from '../types';
+import { today } from '../lib/dates';
+import { normalizePhone } from '../lib/phone';
+
+/** Read-side selectors. Each one maps to a row-level policy or view when the data moves to a server. */
+
+export const recordKey = (date: DayKey, studentId: string) => `${date}|${studentId}`;
+
+export const sundayStatus = (s: Sunday, on: DayKey = today()): SundayStatus => {
+  if (s.kind === 'holiday') return 'holiday';
+  if (s.date < on) return 'completed';
+  return s.kind === 'special' ? 'special' : 'upcoming';
+};
+
+/** The Sunday the team is preparing for: the next one that is not a holiday, or the year's last. */
+export const activeSunday = (db: Database, on: DayKey = today()): Sunday =>
+  db.sundays.find((s) => s.date >= on && s.kind !== 'holiday') ?? db.sundays[db.sundays.length - 1];
+
+/** Demo sessions act as whoever is rostered for the active Sunday. */
+export const sessionStaffId = (db: Database, role: Role): string | undefined => {
+  if (role === 'head') return db.staff[0]?.id;
+  const s = activeSunday(db);
+  return role === 'mc' ? s.mcId : role === 'fumc' ? s.fuMcId : undefined;
+};
+
+export const attendanceHistory = (db: Database, studentId: string): { date: DayKey; status: Attendance }[] =>
+  db.sundays
+    .map((s) => ({ date: s.date, status: db.attendance[recordKey(s.date, studentId)] }))
+    .filter((r): r is { date: DayKey; status: Attendance } => Boolean(r.status))
+    .reverse();
+
+export const attendanceRate = (history: { status: Attendance }[]): number | undefined => {
+  const counted = history.filter((h) => h.status !== 'libur');
+  return counted.length ? counted.filter((h) => h.status === 'hadir').length / counted.length : undefined;
+};
+
+/** Consecutive Hadir, newest first. Libur neither counts nor breaks the streak. */
+export const attendanceStreak = (history: { status: Attendance }[]): number => {
+  let n = 0;
+  for (const h of history) {
+    if (h.status === 'absen') break;
+    if (h.status === 'hadir') n += 1;
+  }
+  return n;
+};
+
+export const scoreTotals = (db: Database, studentId: string): Record<ScoreKey, number> => {
+  const totals = Object.fromEntries(SCORE_KEYS.map((k) => [k, 0])) as Record<ScoreKey, number>;
+  for (const s of db.sundays) {
+    const row = db.scores[recordKey(s.date, studentId)];
+    if (row) for (const k of SCORE_KEYS) totals[k] += row[k] ?? 0;
+  }
+  return totals;
+};
+
+export const starsOf = (db: Database, studentId: string): StarEvent[] =>
+  db.stars.filter((s) => s.studentId === studentId).sort((a, b) => b.date.localeCompare(a.date));
+
+export interface BadgeProgress {
+  value: number;
+  target: number;
+}
+
+export const badgeProgress = (db: Database, studentId: string, badge: Badge): BadgeProgress | undefined => {
+  const { rule } = badge;
+  if (rule.kind === 'manual') return undefined;
+  const value =
+    rule.kind === 'streak'
+      ? attendanceStreak(attendanceHistory(db, studentId))
+      : rule.kind === 'stars'
+        ? starsOf(db, studentId).length
+        : scoreTotals(db, studentId)[rule.key];
+  return { value, target: rule.target };
+};
+
+export interface BadgeSuggestion {
+  student: Student;
+  badge: Badge;
+  progress: BadgeProgress;
+}
+
+export const badgeSuggestions = (db: Database): BadgeSuggestion[] => {
+  const owned = new Set(db.awards.map((a) => `${a.studentId}|${a.badgeId}`));
+  const perStudent = db.students.map((student) =>
+    db.badges.flatMap((badge) => {
+      if (!badge.active || owned.has(`${student.id}|${badge.id}`)) return [];
+      const progress = badgeProgress(db, student.id, badge);
+      return progress && progress.value >= progress.target ? [{ student, badge, progress }] : [];
+    }),
+  );
+  // One per child before anyone's second, so a short list stays fair.
+  const longest = Math.max(0, ...perStudent.map((l) => l.length));
+  return Array.from({ length: longest }, (_, i) => perStudent.flatMap((l) => l.slice(i, i + 1))).flat();
+};
+
+export const tasksFor = (db: Database, date: DayKey): Task[] => db.tasks.filter((t) => t.sunday === date);
+
+export const kasSummary = (db: Database) => {
+  const sum = (type: 'in' | 'out') => db.kas.filter((k) => k.type === type).reduce((n, k) => n + k.amount, 0);
+  const income = sum('in');
+  const expense = sum('out');
+  return { opening: db.kasOpening, income, expense, balance: db.kasOpening + income - expense };
+};
+
+/* ---------- Parent scope ---------- */
+
+/** Everything a parent may see about one child. There are no contact details here by design. */
+export interface ParentChild {
+  id: string;
+  name: string;
+  hanzi?: string;
+  nickname?: string;
+  klass: ClassId;
+  tickets: number;
+  encouragement: string;
+  rate?: number;
+  streak: number;
+  stars: Pick<StarEvent, 'id' | 'date' | 'reason'>[];
+  scores: Record<ScoreKey, number>;
+  badges: { badge: Badge; award?: Pick<BadgeAward, 'date' | 'note'>; progress?: BadgeProgress }[];
+  timeline: { date: DayKey; status: Attendance; scores: Scores; classNote?: string }[];
+  messages: { id: string; date: DayKey; text: string }[];
+}
+
+export interface ParentView {
+  parent: { id: string; name: string };
+  children: ParentChild[];
+  events: { date: DayKey; title: string; holiday: boolean }[];
+  teacherPhone: string;
+}
+
+const childrenOf = (db: Database, parent: ParentAccount): Student[] => {
+  const phone = normalizePhone(parent.phone);
+  if (!phone) return [];
+  return db.students.filter((s) => [s.father.phone, s.mother.phone].some((p) => normalizePhone(p) === phone));
+};
+
+/** Finds an account by family code or by the phone number held for the child. */
+export const findParent = (db: Database, query: string): ParentAccount | undefined => {
+  const code = query.trim().toUpperCase();
+  if (!code) return undefined;
+  const phone = normalizePhone(query);
+  return db.parents.find((p) => p.code === code || (phone.length >= 9 && normalizePhone(p.phone) === phone));
+};
+
+export const getParentChildView = (db: Database, parentId: string, on: DayKey = today()): ParentView | undefined => {
+  const parent = db.parents.find((p) => p.id === parentId);
+  if (!parent) return undefined;
+  const sundays = new Map(db.sundays.map((s) => [s.date, s]));
+
+  const children = childrenOf(db, parent).map((s): ParentChild => {
+    const history = attendanceHistory(db, s.id);
+    return {
+      id: s.id,
+      name: s.name,
+      hanzi: s.hanzi,
+      nickname: s.nickname,
+      klass: s.klass,
+      tickets: s.tickets,
+      encouragement: s.encouragement,
+      rate: attendanceRate(history),
+      streak: attendanceStreak(history),
+      stars: starsOf(db, s.id).map(({ id, date, reason }) => ({ id, date, reason })),
+      scores: scoreTotals(db, s.id),
+      badges: db.badges.flatMap((badge) => {
+        const award = db.awards.find((a) => a.studentId === s.id && a.badgeId === badge.id);
+        if (!award && !badge.active) return [];
+        return [{ badge, award: award && { date: award.date, note: award.note }, progress: badgeProgress(db, s.id, badge) }];
+      }),
+      timeline: history.map((h) => {
+        const sunday = sundays.get(h.date);
+        return {
+          ...h,
+          scores: db.scores[recordKey(h.date, s.id)] ?? {},
+          classNote: sunday?.progressStatus === 'published' ? sunday.progressNote : undefined,
+        };
+      }),
+      messages: db.parentMessages
+        .filter((m) => m.parentId === parentId && m.studentId === s.id)
+        .map(({ id, date, text }) => ({ id, date, text })),
+    };
+  });
+
+  return {
+    parent: { id: parent.id, name: parent.name },
+    children,
+    events: db.sundays
+      .filter((s) => s.date >= on && s.kind !== 'regular')
+      .map((s) => ({ date: s.date, title: s.event ?? s.topic, holiday: s.kind === 'holiday' })),
+    teacherPhone: db.teacherPhone,
+  };
+};
