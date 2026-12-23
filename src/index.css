@@ -1,0 +1,179 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+/* Static: badge colours are picked at runtime, so every token must be emitted. */
+@theme static {
+  --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+
+  --color-canvas: #faf8f5;
+  --color-paper: #ffffff;
+  --color-sunk: #f2efe9;
+  --color-line: #e5e0d8;
+  --color-ink: #2b3135;
+  --color-soft: #596166;
+
+  --color-jade: #24665d;
+  --color-jade-deep: #1d4d47;
+  --color-jade-wash: #e2efeb;
+  --color-marigold: #f2b233;
+  --color-marigold-ink: #7a4f00;
+  --color-marigold-wash: #fdf0cf;
+  --color-coral: #d96a4e;
+  --color-coral-ink: #9c3d25;
+  --color-coral-wash: #fbe6df;
+  --color-sky: #4c86b8;
+  --color-sky-ink: #28587f;
+  --color-sky-wash: #e1edf6;
+  --color-plum: #8c6aa8;
+  --color-plum-ink: #654681;
+  --color-plum-wash: #eee6f4;
+  --color-leaf: #6f9440;
+  --color-leaf-ink: #46631f;
+  --color-leaf-wash: #eaf1dd;
+  --color-rose: #c9607f;
+  --color-rose-ink: #8f3452;
+  --color-rose-wash: #f9e4ea;
+
+  --shadow-card: 0 1px 2px rgb(60 50 35 / 0.06);
+  --shadow-lift: 0 12px 28px -8px rgb(60 50 35 / 0.28);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+  button,
+  a,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+  button {
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in oklab, var(--color-jade) 60%, white);
+    outline-offset: 2px;
+  }
+}
+
+/* Press feedback for anything tappable. */
+@utility press {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@utility scroll-row {
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+/* Overlays: Base UI toggles the data attributes; transitions stay interruptible. */
+.backdrop {
+  background: rgb(35 40 38 / 0.42);
+  transition: opacity 220ms ease;
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.sheet {
+  transition: transform 280ms var(--ease-drawer);
+}
+.sheet[data-ending-style] {
+  transition-duration: 200ms;
+}
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  transform: translateY(100%);
+}
+@media (min-width: 768px) {
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    transform: translateX(100%);
+  }
+}
+
+.modal {
+  transition:
+    transform 200ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+}
+.modal[data-ending-style] {
+  transition-duration: 140ms;
+}
+.modal[data-starting-style],
+.modal[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.popover {
+  transform-origin: var(--transform-origin);
+  transition:
+    transform 160ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+.popover[data-starting-style],
+.popover[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .modal,
+  .popover {
+    transition: opacity 160ms ease;
+  }
+  .sheet[data-starting-style],
+  .sheet[data-ending-style],
+  .modal[data-starting-style],
+  .modal[data-ending-style],
+  .popover[data-starting-style],
+  .popover[data-ending-style] {
+    opacity: 0;
+    transform: none;
+  }
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+  .slide-pill {
+    transition: none !important;
+  }
+}
