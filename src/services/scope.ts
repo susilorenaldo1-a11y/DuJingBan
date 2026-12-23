@@ -61,6 +61,82 @@ export const attendanceStreak = (history: { status: Attendance }[]): number => {
   return n;
 };
 
+export interface RecapRow {
+  student: Student;
+  hadir: number;
+  absen: number;
+  libur: number;
+  rate?: number;
+  /** Newest first, at most six. */
+  recent: { date: DayKey; status: Attendance }[];
+}
+
+export interface RecapBucket {
+  /** A month number (0–11) when looking at the year, otherwise a Sunday. */
+  key: number | DayKey;
+  hadir: number;
+  absen: number;
+  /** Undefined when nothing was marked or everyone had Libur. */
+  rate?: number;
+}
+
+const monthOf = (date: DayKey) => Number(date.slice(5, 7)) - 1;
+
+/** Student attendance for the teachers: per child, and per month (whole year) or per Sunday (one month). */
+export const attendanceRecap = (db: Database, filter: { klass?: ClassId; month?: number } = {}) => {
+  const students = db.students.filter((s) => !filter.klass || s.klass === filter.klass);
+  const inPeriod = (date: DayKey) => filter.month === undefined || monthOf(date) === filter.month;
+
+  const rows = students.map((student): RecapRow => {
+    const history = attendanceHistory(db, student.id).filter((h) => inPeriod(h.date));
+    const count = (status: Attendance) => history.filter((h) => h.status === status).length;
+    return { student, hadir: count('hadir'), absen: count('absen'), libur: count('libur'), rate: attendanceRate(history), recent: history.slice(0, 6) };
+  });
+
+  const bucket = (key: RecapBucket['key'], dates: DayKey[]): RecapBucket => {
+    const marks = dates.flatMap((date) => students.map((s) => ({ status: db.attendance[recordKey(date, s.id)] }))).filter((m) => m.status);
+    const count = (status: Attendance) => marks.filter((m) => m.status === status).length;
+    return { key, hadir: count('hadir'), absen: count('absen'), rate: attendanceRate(marks) };
+  };
+  const dates = db.sundays.map((s) => s.date).filter(inPeriod);
+  const buckets =
+    filter.month === undefined
+      ? Array.from({ length: 12 }, (_, m) => bucket(m, dates.filter((d) => monthOf(d) === m)))
+      : dates.map((d) => bucket(d, [d]));
+
+  const sum = (k: 'hadir' | 'absen' | 'libur') => rows.reduce((n, r) => n + r[k], 0);
+  const hadir = sum('hadir');
+  const absen = sum('absen');
+  return { rows, buckets, hadir, absen, libur: sum('libur'), rate: hadir + absen ? hadir / (hadir + absen) : undefined };
+};
+
+/** Consecutive Absen, newest first. Libur neither counts nor breaks the run. */
+export const absentRun = (history: { status: Attendance }[]): number => {
+  let n = 0;
+  for (const h of history) {
+    if (h.status === 'hadir') break;
+    if (h.status === 'absen') n += 1;
+  }
+  return n;
+};
+
+/** Children who missed the last two classes or more, longest absence first. */
+export const needsFollowUp = (db: Database, klass?: ClassId) =>
+  db.students
+    .filter((s) => !klass || s.klass === klass)
+    .map((student) => ({ student, missed: absentRun(attendanceHistory(db, student.id)) }))
+    .filter((r) => r.missed >= 2)
+    .sort((a, b) => b.missed - a.missed);
+
+export const staffTotals = (db: Database, staffId: string) => {
+  const totals = { hadir: 0, izin: 0, absen: 0 };
+  for (const s of db.sundays) {
+    const status = db.staffAttendance[recordKey(s.date, staffId)];
+    if (status) totals[status] += 1;
+  }
+  return totals;
+};
+
 export const scoreTotals = (db: Database, studentId: string): Record<ScoreKey, number> => {
   const totals = Object.fromEntries(SCORE_KEYS.map((k) => [k, 0])) as Record<ScoreKey, number>;
   for (const s of db.sundays) {

@@ -1,19 +1,28 @@
 import { ATTENDANCE_LABEL } from '../lib/i18n';
-import type { Attendance } from '../types';
+import type { Attendance, StaffAttendance } from '../types';
 import { cx } from './ui';
 
-const ORDER: Attendance[] = ['hadir', 'absen', 'libur'];
-const ON: Record<Attendance, string> = {
+type Status = Attendance | StaffAttendance;
+
+const ON: Record<Status, string> = {
   hadir: 'bg-jade text-white',
   absen: 'bg-coral-ink text-white',
+  izin: 'bg-marigold text-[#4a3000]',
   libur: 'bg-marigold text-[#4a3000]',
 };
 
-/** No transitions here: this is tapped once per child, every week. Tapping the active choice clears it. */
-export function AttendanceToggle({ value, onChange, name }: { value?: Attendance; onChange: (v: Attendance | undefined) => void; name: string }) {
+interface Props<T extends Status> {
+  options: readonly T[];
+  value?: T;
+  onChange: (v: T | undefined) => void;
+  name: string;
+}
+
+/** No transitions here: this is tapped once per person, every week. Tapping the active choice clears it. */
+function Toggle<T extends Status>({ options, value, onChange, name }: Props<T>) {
   return (
     <div role="group" aria-label={name} className="grid grid-cols-3 gap-1 rounded-xl bg-sunk p-1">
-      {ORDER.map((a) => (
+      {options.map((a) => (
         <button
           key={a}
           type="button"
@@ -27,3 +36,9 @@ export function AttendanceToggle({ value, onChange, name }: { value?: Attendance
     </div>
   );
 }
+
+const STUDENT: Attendance[] = ['hadir', 'absen', 'libur'];
+const STAFF: StaffAttendance[] = ['hadir', 'izin', 'absen'];
+
+export const AttendanceToggle = (props: Omit<Props<Attendance>, 'options'>) => <Toggle options={STUDENT} {...props} />;
+export const StaffToggle = (props: Omit<Props<StaffAttendance>, 'options'>) => <Toggle options={STAFF} {...props} />;

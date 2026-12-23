@@ -55,8 +55,7 @@ export function Agenda({ go }: { go: (page: 'board' | 'attendance', date: DayKey
 
 function Row({ sunday: s, isNext, refNext, mc, fuMc, onEdit, go }: { sunday: Sunday; isNext: boolean; refNext?: React.Ref<HTMLLIElement>; mc: string; fuMc: string; onEdit?: () => void; go: (page: 'board' | 'attendance', date: DayKey) => void }) {
   const status = sundayStatus(s);
-  const { role } = useStore().session;
-  const markable = role !== 'mc' && s.kind !== 'holiday' && (s.date <= today() || isNext);
+  const markable = s.kind !== 'holiday' && (s.date <= today() || isNext);
   return (
     <li ref={refNext} className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 p-3.5 first:rounded-t-2xl last:rounded-b-2xl sm:px-5', isNext && 'bg-jade-wash')}>
       <div className={cx('w-11 text-center text-[28px] leading-none font-bold tabular-nums', status === 'completed' && 'text-soft')}>{fromKey(s.date).getDate()}</div>

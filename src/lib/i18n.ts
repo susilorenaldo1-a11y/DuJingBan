@@ -1,12 +1,12 @@
 import { getLang } from '../services/data';
-import type { Attendance, ClassId, ProspectStatus, Role, ScoreKey, SundayStatus, TaskStatus } from '../types';
+import type { Attendance, ClassId, ProspectStatus, Role, ScoreKey, StaffAttendance, SundayStatus, TaskStatus } from '../types';
 
 /** Picks the Indonesian or English text. The root re-renders when the language changes. */
 export const t = (id: string, en: string) => (getLang() === 'id' ? id : en);
 
 /** The sheet's own terms stay as they are in both languages. */
 export const CLASS_LABEL: Record<ClassId, string> = { kecil: 'Du Jing Kecil', besar: 'Du Jing Besar' };
-export const ATTENDANCE_LABEL: Record<Attendance, string> = { hadir: 'Hadir', absen: 'Absen', libur: 'Libur' };
+export const ATTENDANCE_LABEL: Record<Attendance | StaffAttendance, string> = { hadir: 'Hadir', izin: 'Izin', absen: 'Absen', libur: 'Libur' };
 export const TASK_LABEL: Record<TaskStatus, string> = { todo: 'To Do', doing: 'In Progress', done: 'Done' };
 export const ROLE_BADGE: Record<Role, string> = { head: 'Head', mc: 'MC', fumc: 'Fu MC', parent: 'Orang Tua' };
 

@@ -10,6 +10,7 @@ import { Board } from './pages/Board';
 import { Evaluations, Kas, Prospects } from './pages/HeadLists';
 import { Home } from './pages/Home';
 import { ParentSignIn, Portal } from './pages/Portal';
+import { Recap } from './pages/Recap';
 import { Rewards } from './pages/Rewards';
 import { Students } from './pages/Students';
 import { data, useStore } from './services/data';
@@ -63,7 +64,8 @@ export function App() {
           <div key={key}>
             {page === 'home' && <Home onOpenStudent={setStudentId} go={go} />}
             {page === 'board' && <Board focus={focus} />}
-            {page === 'attendance' && <AttendancePage focus={focus} onOpenStudent={setStudentId} />}
+            {page === 'attendance' && <AttendancePage focus={focus} onOpenStudent={setStudentId} onRecap={() => go('recap')} />}
+            {page === 'recap' && <Recap onOpenStudent={setStudentId} />}
             {page === 'agenda' && <Agenda go={go} />}
             {page === 'students' && <Students onOpenStudent={setStudentId} />}
             {page === 'rewards' && <Rewards />}

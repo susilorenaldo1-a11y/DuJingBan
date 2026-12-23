@@ -21,7 +21,7 @@ import { recordKey } from './scope';
  * 0800-0000-…, which cannot belong to a WhatsApp account. Never commit real records.
  */
 
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 /** Small deterministic generator, so the demo looks the same on every device. */
 const random = (seed: number) => () => {
@@ -93,6 +93,9 @@ const EVENTS: Record<string, { event: string; kind: 'special' | 'holiday'; topic
   '08-30': { event: 'Sembahyang Rebutan', kind: 'special' },
   '11-15': { event: 'Qing Kou Ban', kind: 'special' },
 };
+
+/** Missed the last two classes, so the recap has someone to follow up. */
+const AWAY = new Set(['s7', 's11']);
 
 /** Event Sundays without a normal class, so everyone is marked Libur. */
 const NO_CLASS = new Set(['03-01', '03-22', '05-10', '06-28', '07-19']);
@@ -219,6 +222,21 @@ export const standardTasks = (sunday: Sunday, status: Task['status'] = 'todo'): 
     checklist: t.checklist.map((text) => ({ text, done: status === 'done' })),
   }));
 
+const buildStaffAttendance = (past: Sunday[]): Database['staffAttendance'] => {
+  const rnd = random(77);
+  return Object.fromEntries(
+    past
+      .filter((s) => !NO_CLASS.has(s.date.slice(5)))
+      .flatMap((s) =>
+        STAFF.map(({ id }) => {
+          const n = rnd();
+          const rostered = id === s.mcId || id === s.fuMcId;
+          return [recordKey(s.date, id), rostered || n < 0.82 ? 'hadir' : n < 0.94 ? 'izin' : 'absen'] as const;
+        }),
+      ),
+  );
+};
+
 export const createSeed = (now: DayKey = today()): Database => {
   const rnd = random(2026);
   const sundays = buildSundays(now);
@@ -232,7 +250,7 @@ export const createSeed = (now: DayKey = today()): Database => {
     const noClass = NO_CLASS.has(s.date.slice(5));
     students.forEach((student, i) => {
       const key = recordKey(s.date, student.id);
-      const status: Attendance = noClass ? 'libur' : rnd() < ROWS[i][9] - 0.06 ? 'hadir' : 'absen';
+      const status: Attendance = noClass ? 'libur' : rnd() < ROWS[i][9] - 0.06 && !(AWAY.has(student.id) && recent.slice(0, 2).includes(s.date)) ? 'hadir' : 'absen';
       attendance[key] = status;
       if (status !== 'hadir') return;
       const row: Scores = {};
@@ -286,6 +304,7 @@ export const createSeed = (now: DayKey = today()): Database => {
     sundays,
     students,
     attendance,
+    staffAttendance: buildStaffAttendance(past),
     scores,
     stars,
     starReasons,

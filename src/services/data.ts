@@ -11,6 +11,7 @@ import type {
   Role,
   ScoreKey,
   Session,
+  StaffAttendance,
   StaffRole,
   Student,
   Sunday,
@@ -51,6 +52,8 @@ const write = (key: string, value: unknown) => {
 
 const loadDb = (): Database => {
   const saved = read<Database>(DB_KEY);
+  // Version 2 added the teachers' own attendance. Everything already entered is kept.
+  if (saved?.version === 1) return { ...saved, version: DB_VERSION, staffAttendance: createSeed().staffAttendance };
   return saved?.version === DB_VERSION ? saved : createSeed();
 };
 
@@ -210,6 +213,15 @@ export const data = {
       else delete attendance[recordKey(date, id)];
     }
     patch({ attendance });
+  },
+  setStaffAttendance(date: DayKey, staffIds: string[], status: StaffAttendance | undefined) {
+    allow('staff.attendance');
+    const staffAttendance = { ...state.db.staffAttendance };
+    for (const id of staffIds) {
+      if (status) staffAttendance[recordKey(date, id)] = status;
+      else delete staffAttendance[recordKey(date, id)];
+    }
+    patch({ staffAttendance });
   },
   setScore(date: DayKey, studentId: string, key: ScoreKey, value: number) {
     allow('student.score');

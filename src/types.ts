@@ -54,6 +54,9 @@ export interface Student {
 
 export type Attendance = 'hadir' | 'absen' | 'libur';
 
+/** Teachers can also give notice (Izin). */
+export type StaffAttendance = 'hadir' | 'izin' | 'absen';
+
 export const SCORE_KEYS = [
   'kehadiran',
   'tingkahLaku',
@@ -168,6 +171,8 @@ export interface Database {
   students: Student[];
   /** Keyed by `${date}|${studentId}`. */
   attendance: Record<string, Attendance>;
+  /** Keyed by `${date}|${staffId}`. */
+  staffAttendance: Record<string, StaffAttendance>;
   /** Keyed by `${date}|${studentId}`. */
   scores: Record<string, Scores>;
   stars: StarEvent[];

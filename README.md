@@ -16,8 +16,8 @@ Switch roles from the sidebar on desktop or the header on a phone.
 | Role | Sees |
 | --- | --- |
 | Ketua (Head) | Everything, including Evaluasi, Prospek, Kas and the badge catalogue |
-| MC | This Sunday's MC tasks, family contact list, agenda, students |
-| Fu MC | Attendance first, Fu MC tasks, agenda, students |
+| MC | This Sunday's MC tasks, family contact list, attendance and recap, agenda, students |
+| Fu MC | Attendance and recap first, Fu MC tasks, agenda, students |
 | Orang Tua (Parent) | Only their own children's progress. Sample codes: `MELATI`, `KENANGA`, `TERATAI` |
 
 ## Structure

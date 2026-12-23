@@ -5,6 +5,7 @@ export type Action =
   | 'task.manage'
   | 'task.move'
   | 'attendance.edit'
+  | 'staff.attendance'
   | 'student.view'
   | 'student.edit'
   | 'student.score'
@@ -19,7 +20,7 @@ export type Action =
   | 'parent.preview'
   | 'message.send';
 
-const STAFF: Action[] = ['task.move', 'attendance.edit', 'student.view', 'student.score', 'star.award', 'badge.award', 'note.write'];
+const STAFF: Action[] = ['task.move', 'attendance.edit', 'staff.attendance', 'student.view', 'student.score', 'star.award', 'badge.award', 'note.write'];
 
 const GRANTS: Record<Role, ReadonlySet<Action>> = {
   head: new Set<Action>([

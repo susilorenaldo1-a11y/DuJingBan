@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageFrom, sundaysOf } from '../lib/dates';
 import { normalizePhone, waLink } from '../lib/phone';
 import { can } from './permissions';
-import { activeSunday, attendanceRate, attendanceStreak, badgeSuggestions, findParent, getParentChildView, kasSummary, sundayStatus } from './scope';
+import { absentRun, activeSunday, attendanceRate, attendanceRecap, attendanceStreak, badgeSuggestions, findParent, getParentChildView, kasSummary, needsFollowUp, staffTotals, sundayStatus } from './scope';
 import { createSeed } from './seed';
 
 const NOW = '2026-12-23';
@@ -102,5 +102,35 @@ describe('permissions and suggestions', () => {
   it('balances the kas', () => {
     const k = kasSummary(db);
     expect(k.balance).toBe(k.opening + k.income - k.expense);
+  });
+});
+
+describe('recap', () => {
+  const marks = Object.values(db.attendance);
+  const n = (status: string) => marks.filter((m) => m === status).length;
+  it('adds up to every mark in the year', () => {
+    const r = attendanceRecap(db);
+    expect([r.hadir, r.absen, r.libur]).toEqual([n('hadir'), n('absen'), n('libur')]);
+    expect(r.rate).toBeCloseTo(n('hadir') / (n('hadir') + n('absen')));
+  });
+  it('splits cleanly by class and by month', () => {
+    const all = attendanceRecap(db).hadir;
+    expect(attendanceRecap(db, { klass: 'kecil' }).hadir + attendanceRecap(db, { klass: 'besar' }).hadir).toBe(all);
+    expect(Array.from({ length: 12 }, (_, month) => attendanceRecap(db, { month }).hadir).reduce((a, b) => a + b)).toBe(all);
+    expect(attendanceRecap(db).buckets.reduce((a, b) => a + b.hadir, 0)).toBe(all);
+  });
+  it('shows the Sundays of one month, without a rate for Libur', () => {
+    const { buckets } = attendanceRecap(db, { month: 5 });
+    expect(buckets.map((b) => b.key)).toEqual(['2026-06-07', '2026-06-14', '2026-06-21', '2026-06-28']);
+    expect(buckets[3].rate).toBeUndefined();
+  });
+  it('follows up after two misses in a row, ignoring Libur', () => {
+    expect(absentRun([{ status: 'absen' }, { status: 'libur' }, { status: 'absen' }, { status: 'hadir' }])).toBe(2);
+    expect(needsFollowUp(db).every((r) => r.missed >= 2)).toBe(true);
+  });
+  it('keeps teacher attendance away from parents', () => {
+    expect(staffTotals(db, 'mira').hadir).toBeGreaterThan(0);
+    expect(can('parent', 'staff.attendance')).toBe(false);
+    expect(JSON.stringify(getParentChildView(db, 'melati', NOW))).not.toContain('izin');
   });
 });

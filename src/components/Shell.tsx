@@ -1,29 +1,29 @@
 import { Popover } from '@base-ui/react/popover';
-import { CalendarDays, Check, ChevronsUpDown, ClipboardCheck, Eye, House, KanbanSquare, LogOut, Menu, NotebookText, RotateCcw, Star, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ChartColumn, Check, ChevronsUpDown, ClipboardCheck, Eye, House, KanbanSquare, LogOut, Menu, NotebookText, RotateCcw, Star, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { roleLabel, t } from '../lib/i18n';
 import { data, useStore } from '../services/data';
 import type { Role } from '../types';
 import { ConfirmModal, cx, Sheet } from './ui';
 
-export type Page = 'home' | 'board' | 'attendance' | 'agenda' | 'students' | 'rewards' | 'evaluations' | 'prospects' | 'kas' | 'portal';
+export type Page = 'home' | 'board' | 'attendance' | 'agenda' | 'recap' | 'students' | 'rewards' | 'evaluations' | 'prospects' | 'kas' | 'portal';
 
 const ICON: Record<Page, LucideIcon> = {
-  home: House, board: KanbanSquare, attendance: ClipboardCheck, agenda: CalendarDays, students: Users,
+  home: House, board: KanbanSquare, attendance: ClipboardCheck, agenda: CalendarDays, recap: ChartColumn, students: Users,
   rewards: Star, evaluations: NotebookText, prospects: UserPlus, kas: Wallet, portal: Eye,
 };
 
 const pageLabel = (p: Page) =>
   ({
-    home: t('Beranda', 'Home'), board: t('Tugas', 'Tasks'), attendance: t('Absen', 'Attendance'), agenda: 'Agenda', students: t('Murid', 'Students'),
+    home: t('Beranda', 'Home'), board: t('Tugas', 'Tasks'), attendance: t('Absen', 'Attendance'), agenda: 'Agenda', recap: t('Rekap absen', 'Attendance recap'), students: t('Murid', 'Students'),
     rewards: t('Bintang', 'Stars'), evaluations: t('Evaluasi', 'Evaluations'), prospects: t('Prospek', 'Prospects'), kas: 'Kas', portal: t('Portal orang tua', 'Parent portal'),
   })[p];
 
 /** The first entry is where each role lands. Pages outside the list cannot be opened. */
 export const PAGES: Record<Role, Page[]> = {
-  head: ['home', 'board', 'attendance', 'agenda', 'students', 'rewards', 'evaluations', 'prospects', 'kas', 'portal'],
-  mc: ['home', 'board', 'agenda', 'students'],
-  fumc: ['home', 'attendance', 'board', 'agenda', 'students'],
+  head: ['home', 'board', 'attendance', 'agenda', 'recap', 'students', 'rewards', 'evaluations', 'prospects', 'kas', 'portal'],
+  mc: ['home', 'board', 'attendance', 'recap', 'agenda', 'students'],
+  fumc: ['home', 'attendance', 'board', 'recap', 'agenda', 'students'],
   parent: ['portal'],
 };
 
@@ -56,7 +56,7 @@ export function Shell({ page, onPage, children }: { page: Page; onPage: (p: Page
       </div>
       {!parent && (
         <nav aria-label={t('Menu utama', 'Main menu')} className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper pb-[env(safe-area-inset-bottom,0px)] lg:hidden">
-          {tabs.map((p) => <Tab key={p} icon={ICON[p]} label={pageLabel(p)} active={p === page} onClick={() => open(p)} />)}
+          {tabs.map((p) => <Tab key={p} icon={ICON[p]} label={p === 'recap' ? t('Rekap', 'Recap') : pageLabel(p)} active={p === page} onClick={() => open(p)} />)}
           {rest.length > 0 && <Tab icon={Menu} label={t('Lainnya', 'More')} active={rest.includes(page)} onClick={() => setMore(true)} />}
         </nav>
       )}
