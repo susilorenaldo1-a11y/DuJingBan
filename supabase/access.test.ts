@@ -111,6 +111,16 @@ describe('round trip', () => {
   });
 });
 
+describe('Supabase', () => {
+  // Its API connections load `safeupdate`, which this in-process Postgres does not have.
+  it('never updates or deletes without a where clause', async () => {
+    const { rows } = await pg.query<{ proname: string; prosrc: string }>(`select proname, prosrc from pg_proc p join pg_namespace n on n.oid = pronamespace where nspname in ('public', 'private')`);
+    const statements = rows.flatMap((f) => f.prosrc.split(';').filter((x) => /\b(update\s+\w+\.\w+\s+set|delete\s+from)\b/i.test(x)).map((x) => ({ in: f.proname, x })));
+    expect(statements.length).toBeGreaterThan(3);
+    for (const { in: name, x } of statements) expect(x, name).toMatch(/\bwhere\b/i);
+  });
+});
+
 describe('parents', () => {
   it('reach no table directly', async () => {
     for (const t of TABLES) expect(await count('melati', t), t).toBe(0);
