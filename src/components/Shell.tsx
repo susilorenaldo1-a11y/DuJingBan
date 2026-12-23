@@ -44,13 +44,13 @@ export function Shell({ page, onPage, children }: { page: Page; onPage: (p: Page
           <nav aria-label={t('Menu utama', 'Main menu')} className="flex flex-1 flex-col gap-0.5">
             {pages.map((p) => <NavRow key={p} page={p} active={p === page} onClick={() => open(p)} />)}
           </nav>
-          <RoleSwitcher full />
+          <RoleSwitcher full onPage={onPage} />
         </aside>
       )}
       <div className="min-w-0">
         <header className={cx('flex items-center justify-between gap-3 border-b border-line bg-paper px-4 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-2', !parent && 'lg:hidden')}>
           <Brand />
-          <RoleSwitcher />
+          <RoleSwitcher onPage={onPage} />
         </header>
         <main className={cx('mx-auto max-w-6xl px-4 pt-5 sm:px-6 lg:pt-8', parent ? 'pb-10' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12')}>{children}</main>
       </div>
@@ -94,7 +94,7 @@ function Tab({ icon: Icon, label, active, onClick }: { icon: LucideIcon; label: 
 
 const ROLES: Role[] = ['head', 'mc', 'fumc', 'parent'];
 
-function RoleSwitcher({ full }: { full?: boolean }) {
+function RoleSwitcher({ full, onPage }: { full?: boolean; onPage: (p: Page) => void }) {
   const { session } = useStore();
   const [open, setOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -112,7 +112,7 @@ function RoleSwitcher({ full }: { full?: boolean }) {
             <Popover.Popup className="popover w-72 rounded-2xl border border-line bg-paper p-2 shadow-lift outline-none">
               <Popover.Title className="px-3 py-1.5 text-sm font-semibold text-soft">{t('Coba sebagai', 'Try it as')}</Popover.Title>
               {ROLES.map((r) => (
-                <button key={r} type="button" aria-pressed={r === session.role} onClick={() => { data.setRole(r); setOpen(false); }} className="press flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-sunk">
+                <button key={r} type="button" aria-pressed={r === session.role} onClick={() => { data.setRole(r); onPage(PAGES[r][0]); setOpen(false); }} className="press flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-sunk">
                   <span className="flex-1"><span className="block leading-tight font-semibold">{roleLabel(r)}</span><span className="text-sm text-soft">{hint(r)}</span></span>
                   {r === session.role && <Check size={18} className="text-jade" />}
                 </button>
