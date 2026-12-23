@@ -222,13 +222,15 @@ export interface ParentView {
   teacherPhone: string;
 }
 
-const childrenOf = (db: Database, parent: ParentAccount): Student[] => {
-  const phone = normalizePhone(parent.phone);
-  if (!phone) return [];
-  return db.students.filter((s) => [s.father.phone, s.mother.phone].some((p) => normalizePhone(p) === phone));
+export const childrenOf = (db: Database, parentId: string): Student[] => db.students.filter((s) => s.parentId === parentId);
+
+/** The family account that already uses one of this child's phone numbers, so siblings share one. */
+export const familyByPhone = (parents: ParentAccount[], { mother, father }: Pick<Student, 'mother' | 'father'>): ParentAccount | undefined => {
+  const phones = [mother.phone, father.phone].map(normalizePhone).filter(Boolean);
+  return parents.find((p) => phones.includes(normalizePhone(p.phone)));
 };
 
-/** Finds an account by family code or by the phone number held for the child. */
+/** Demo sign-in: by family code or by the phone number held for the child. */
 export const findParent = (db: Database, query: string): ParentAccount | undefined => {
   const code = query.trim().toUpperCase();
   if (!code) return undefined;
@@ -241,7 +243,7 @@ export const getParentChildView = (db: Database, parentId: string, on: DayKey = 
   if (!parent) return undefined;
   const sundays = new Map(db.sundays.map((s) => [s.date, s]));
 
-  const children = childrenOf(db, parent).map((s): ParentChild => {
+  const children = childrenOf(db, parentId).map((s): ParentChild => {
     const history = attendanceHistory(db, s.id);
     return {
       id: s.id,

@@ -3,12 +3,12 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ageFrom, formatDay, today } from '../lib/dates';
-import { displayName, shortName } from '../lib/format';
+import { displayName, shortName, showCode } from '../lib/format';
 import { getLang, data, useStore } from '../services/data';
 import { SCORE_LABEL, roleLabel, t } from '../lib/i18n';
 import { waLink } from '../lib/phone';
 import { can } from '../services/permissions';
-import { attendanceHistory, attendanceRate, attendanceStreak, badgeProgress, findParent, recordKey, scoreTotals, starsOf } from '../services/scope';
+import { attendanceHistory, attendanceRate, attendanceStreak, badgeProgress, recordKey, scoreTotals, starsOf } from '../services/scope';
 import { SCORE_KEYS, type Badge, type Guardian, type Student } from '../types';
 import { AttendanceToggle } from './AttendanceToggle';
 import { BadgeMedal } from './BadgeMedal';
@@ -275,7 +275,7 @@ export function ContactButton({ guardian, student, label }: { guardian: Guardian
 
 function Profile({ student }: { student: Student }) {
   const { db, session } = useStore();
-  const parent = findParent(db, student.mother.phone) ?? findParent(db, student.father.phone);
+  const parent = db.parents.find((p) => p.id === student.parentId);
   const rows: [string, string][] = [
     [t('Gender', 'Gender'), student.gender === 'L' ? t('L (laki-laki)', 'L (boy)') : t('P (perempuan)', 'P (girl)')],
     [t('Tanggal Lahir', 'Date of birth'), student.dob ? formatDay(student.dob, getLang()) : ''],
@@ -287,7 +287,7 @@ function Profile({ student }: { student: Student }) {
     ['Ibu', [student.mother.name, student.mother.strata].filter(Boolean).join(', ')],
     ['HP Ibu', student.mother.phone],
     ['Tlp Rumah', student.homePhone],
-    ...(session.role === 'head' && parent ? ([[t('Kode orang tua', 'Parent code'), parent.code]] as [string, string][]) : []),
+    ...(session.role === 'head' && parent ? ([[t('Kode orang tua', 'Parent code'), showCode(parent.code)]] as [string, string][]) : []),
   ];
   return (
     <div className="space-y-4">
