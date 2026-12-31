@@ -1,6 +1,7 @@
-import { MessageCircle, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, MessageCircle, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { DeleteStudent } from '../components/DeleteStudent';
+import { MoveClass } from '../components/MoveClass';
 import { StudentForm } from '../components/StudentForm';
 import { Avatar, Button, Card, Empty, IconButton, Input, PageTitle, Pill, Segmented } from '../components/ui';
 import { ageFrom, formatDay } from '../lib/dates';
@@ -15,6 +16,7 @@ export function Students({ onOpenStudent }: { onOpenStudent: (id: string) => voi
   const { db, session } = useStore();
   const [klass, setKlass] = useState<ClassId>('kecil');
   const [query, setQuery] = useState('');
+  const [moving, setMoving] = useState(false);
   const [adding, setAdding] = useState(false);
   // The last student stays in the dialogs while they fade out.
   const [picked, setPicked] = useState<Student>();
@@ -37,6 +39,7 @@ export function Students({ onOpenStudent }: { onOpenStudent: (id: string) => voi
   return (
     <>
       <PageTitle title={t('Murid', 'Students')}>
+        {manage && <Button variant="quiet" onClick={() => setMoving(true)}><ArrowRightLeft size={18} /> {t('Pindah kelas', 'Move class')}</Button>}
         {manage && <Button onClick={() => setAdding(true)}><Plus size={18} /> {t('Tambah murid', 'Add student')}</Button>}
       </PageTitle>
       <div className="mb-4 grid gap-3 md:grid-cols-[minmax(0,26rem)_minmax(0,20rem)] md:justify-between">
@@ -109,6 +112,7 @@ export function Students({ onOpenStudent }: { onOpenStudent: (id: string) => voi
           </Card>
         </>
       )}
+      <MoveClass from={klass} open={moving} onClose={() => setMoving(false)} />
       <StudentForm open={adding} klass={klass} onClose={() => setAdding(false)} />
       <StudentForm open={dialog === 'edit'} student={picked} klass={picked?.klass ?? klass} onClose={() => setDialog(undefined)} />
       <DeleteStudent open={dialog === 'delete'} student={picked} onClose={() => setDialog(undefined)} />

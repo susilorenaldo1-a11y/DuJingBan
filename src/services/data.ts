@@ -4,6 +4,7 @@ import type {
   Announcement,
   Attendance,
   Badge,
+  ClassId,
   Database,
   DayKey,
   Evaluation,
@@ -483,6 +484,11 @@ export const data = {
     allow('student.edit');
     const { parents, student } = withFamily(state.db.parents, withId<Student>(draft));
     patch({ students: upsert(state.db.students, student), parents });
+  },
+  /** Only the class changes, so everything recorded for the child stays. */
+  moveStudents(ids: string[], klass: ClassId) {
+    allow('student.edit');
+    patch({ students: state.db.students.map((s) => (ids.includes(s.id) && s.klass !== klass ? { ...s, klass } : s)) });
   },
   deleteStudent(id: string) {
     allow('student.edit');

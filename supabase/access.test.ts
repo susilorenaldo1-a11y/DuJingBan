@@ -269,6 +269,19 @@ describe('teachers', () => {
   });
 });
 
+describe('moving class', () => {
+  it('is for the Ketua, and keeps the record', async () => {
+    const db = fromSnapshot((await load('head'))!);
+    const move = (klass: 'kecil' | 'besar') => ({ ...db, students: db.students.map((s) => (s.id === 's1' ? { ...s, klass } : s)) });
+    await expect(apply('teacher', diff(db, move('besar')))).rejects.toThrow('Only the Ketua');
+    await apply('head', diff(db, move('besar')));
+    const after = fromSnapshot((await load('head'))!);
+    expect(after.students.find((s) => s.id === 's1')).toEqual({ ...db.students.find((s) => s.id === 's1'), klass: 'besar' });
+    expect([after.attendance, after.scores, after.stars, after.awards]).toEqual([db.attendance, db.scores, db.stars, db.awards]);
+    await apply('head', diff(after, db));
+  });
+});
+
 describe('access', () => {
   it('gives nothing to strangers or without signing in', async () => {
     expect(await load('stranger')).toBeNull();
