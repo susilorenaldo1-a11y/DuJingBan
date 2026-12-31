@@ -74,7 +74,7 @@ export function App() {
             {page === 'recap' && <Recap onOpenStudent={setStudentId} />}
             {page === 'agenda' && <Agenda go={go} />}
             {page === 'students' && <Students onOpenStudent={setStudentId} />}
-            {page === 'rewards' && <Rewards />}
+            {page === 'rewards' && <Rewards onOpenStudent={setStudentId} />}
             {page === 'evaluations' && <Evaluations />}
             {page === 'prospects' && <Prospects />}
             {page === 'kas' && <Kas />}

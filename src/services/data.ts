@@ -441,9 +441,13 @@ export const data = {
     const k = recordKey(date, studentId);
     patch({ scores: { ...state.db.scores, [k]: { ...state.db.scores[k], [key]: Math.max(0, Math.min(5, value)) } } });
   },
-  addTickets(studentId: string, delta: number) {
+  addTickets(studentIds: string[], delta: number) {
     allow('student.score');
-    patch({ students: state.db.students.map((s) => (s.id === studentId ? { ...s, tickets: Math.max(0, s.tickets + delta) } : s)) });
+    patch({ students: state.db.students.map((s) => (studentIds.includes(s.id) ? { ...s, tickets: Math.max(0, s.tickets + delta) } : s)) });
+  },
+  setTickets(studentId: string, tickets: number) {
+    allow('student.score');
+    patch({ students: state.db.students.map((s) => (s.id === studentId ? { ...s, tickets: Math.max(0, Math.trunc(tickets)) } : s)) });
   },
   setEncouragement(studentId: string, encouragement: string) {
     allow('note.write');

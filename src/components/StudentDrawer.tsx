@@ -235,7 +235,7 @@ function ScorePanel({ student }: { student: Student }) {
       <div className="flex items-center gap-3 rounded-2xl border border-line bg-paper p-3">
         <Ticket size={22} className="text-jade" />
         <span className="flex-1 font-semibold">Tiket Kelas Minggu</span>
-        <Stepper label="tiket" value={student.tickets} onChange={(d) => data.addTickets(student.id, d)} />
+        <Stepper label="tiket" value={student.tickets} onChange={(d) => data.addTickets([student.id], d)} />
       </div>
       <Field label={t('Hari Minggu', 'Sunday')}>
         <Select value={date} onChange={(e) => setDate(e.target.value)}>
