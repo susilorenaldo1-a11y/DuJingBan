@@ -129,6 +129,15 @@ export const needsFollowUp = (db: Database, klass?: ClassId) =>
     .filter((r) => r.missed >= 2)
     .sort((a, b) => b.missed - a.missed);
 
+export type TicketLevel = 'none' | 'low' | 'some' | 'good' | 'top';
+
+/** Like the colour scale in the teachers' sheet: compared with the child who has the most. */
+export const ticketLevel = (tickets: number, most: number): TicketLevel => {
+  if (tickets <= 0) return 'none';
+  const ratio = tickets / Math.max(most, 1);
+  return ratio < 0.2 ? 'low' : ratio < 0.35 ? 'some' : ratio < 0.6 ? 'good' : 'top';
+};
+
 export const staffTotals = (db: Database, staffId: string) => {
   const totals = { hadir: 0, izin: 0, absen: 0 };
   for (const s of db.sundays) {

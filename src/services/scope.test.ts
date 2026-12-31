@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageFrom, sundaysOf } from '../lib/dates';
 import { normalizePhone, waLink } from '../lib/phone';
 import { can } from './permissions';
-import { absentRun, activeSunday, attendanceRate, attendanceRecap, attendanceStreak, badgeSuggestions, findParent, getParentChildView, kasSummary, needsFollowUp, staffTotals, sundayStatus } from './scope';
+import { absentRun, activeSunday, attendanceRate, attendanceRecap, attendanceStreak, badgeSuggestions, findParent, getParentChildView, kasSummary, needsFollowUp, staffTotals, sundayStatus, ticketLevel } from './scope';
 import { createSeed } from './seed';
 
 const NOW = '2026-12-23';
@@ -132,5 +132,12 @@ describe('recap', () => {
     expect(staffTotals(db, 'mira').hadir).toBeGreaterThan(0);
     expect(can('parent', 'staff.attendance')).toBe(false);
     expect(JSON.stringify(getParentChildView(db, 'melati', NOW))).not.toContain('izin');
+  });
+});
+
+describe('ticket recap', () => {
+  it("colours totals like the teachers' sheet, compared with the highest", () => {
+    expect([0, 1, 2, 3, 4, 5, 7, 10, 13].map((n) => ticketLevel(n, 13))).toEqual(['none', 'low', 'low', 'some', 'some', 'good', 'good', 'top', 'top']);
+    expect(ticketLevel(0, 0)).toBe('none');
   });
 });

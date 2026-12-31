@@ -2,7 +2,8 @@ import { Pencil, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { BADGE_PICTURES, BADGE_TONES, BadgeCharacter, BadgeMedal } from '../components/BadgeMedal';
 import { Suggestions } from '../components/Suggestions';
-import { Button, Card, cx, Field, IconButton, Input, Modal, PageTitle, Pill, Select } from '../components/ui';
+import { AddTickets, TicketRecap } from '../components/TicketRecap';
+import { Button, Card, cx, Field, IconButton, Input, Modal, PageTitle, Pill, Segmented, Select } from '../components/ui';
 import { SCORE_LABEL, t } from '../lib/i18n';
 import { data, useStore } from '../services/data';
 import { SCORE_KEYS, type Badge, type BadgeIcon, type BadgeRule, type ScoreKey } from '../types';
@@ -16,17 +17,30 @@ const ruleText = (r: BadgeRule) =>
         ? t(`Disarankan setelah ${r.target} bintang`, `Suggested after ${r.target} stars`)
         : t(`Disarankan setelah ${r.target} poin ${SCORE_LABEL[r.key]}`, `Suggested after ${r.target} ${SCORE_LABEL[r.key]} points`);
 
-export function Rewards() {
+export function Rewards({ onOpenStudent }: { onOpenStudent: (id: string) => void }) {
   const { db } = useStore();
+  const [tab, setTab] = useState<'badges' | 'tickets'>('badges');
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Badge | 'new'>();
   const [reason, setReason] = useState('');
 
   return (
     <>
-      <PageTitle title={t('Bintang dan lencana', 'Stars and badges')} hint={t('Lencana hanya disarankan otomatis. Guru yang memutuskan.', 'Badges are only suggested automatically. A teacher decides.')}>
-        <Button onClick={() => setEditing('new')}><Plus size={18} /> {t('Lencana baru', 'New badge')}</Button>
+      <PageTitle title={t('Bintang dan lencana', 'Stars and badges')} hint={tab === 'badges' ? t('Lencana hanya disarankan otomatis. Guru yang memutuskan.', 'Badges are only suggested automatically. A teacher decides.') : t('Tiket Kelas Minggu setiap anak. Orang tua melihat jumlah milik anaknya sendiri.', "Every child's Sunday class tickets. Parents see only their own child's total.")}>
+        {tab === 'badges'
+          ? <Button onClick={() => setEditing('new')}><Plus size={18} /> {t('Lencana baru', 'New badge')}</Button>
+          : <Button onClick={() => setAdding(true)}><Plus size={18} /> {t('Tambah tiket', 'Add tickets')}</Button>}
       </PageTitle>
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <Segmented
+        label={t('Pilih bagian', 'Choose section')}
+        value={tab}
+        onChange={setTab}
+        className="mb-5 max-w-md"
+        options={[{ value: 'badges', label: t('Lencana', 'Badges') }, { value: 'tickets', label: t('Rekap tiket', 'Ticket recap') }]}
+      />
+      {tab === 'tickets' && <TicketRecap onOpenStudent={onOpenStudent} />}
+      <AddTickets open={adding} onClose={() => setAdding(false)} />
+      {tab === 'badges' && <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <ul className="grid gap-3 sm:grid-cols-2">
           {db.badges.map((b) => (
             <li key={b.id}>
@@ -72,7 +86,7 @@ export function Rewards() {
             </form>
           </Card>
         </div>
-      </div>
+      </div>}
       <Modal open={Boolean(editing)} onClose={() => setEditing(undefined)} title={editing === 'new' ? t('Lencana baru', 'New badge') : t('Ubah lencana', 'Edit badge')}>
         <BadgeForm badge={editing === 'new' ? undefined : editing} onDone={() => setEditing(undefined)} />
       </Modal>

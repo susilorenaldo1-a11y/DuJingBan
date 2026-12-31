@@ -16,7 +16,7 @@ teachers can swap between the MC and Fu MC views because the roster changes ever
 
 | Role | Sees |
 | --- | --- |
-| Ketua (Head) | Everything, including Evaluasi, Prospek, Kas, Akses (codes) and the badge catalogue |
+| Ketua (Head) | Everything, including Evaluasi, Prospek, Kas, Akses (codes), the badge catalogue and the ticket recap |
 | MC | This Sunday's MC tasks, family contact list, attendance and recap, agenda, students |
 | Fu MC | Attendance and recap first, Fu MC tasks, agenda, students |
 | Orang Tua (Parent) | Only their own children's progress. Sample codes: `MELATI`, `KENANGA`, `TERATAI` |
