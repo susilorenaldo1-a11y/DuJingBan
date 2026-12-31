@@ -1,11 +1,11 @@
-import { MessageCircle, Minus, Pencil, Plus, Star, Ticket, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, MessageCircle, Minus, Pencil, Plus, Star, Ticket, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ageFrom, formatDay, today } from '../lib/dates';
 import { displayName, shortName, showCode } from '../lib/format';
 import { getLang, data, useStore } from '../services/data';
-import { SCORE_LABEL, roleLabel, t } from '../lib/i18n';
+import { CLASS_LABEL, SCORE_LABEL, roleLabel, t } from '../lib/i18n';
 import { waLink } from '../lib/phone';
 import { can } from '../services/permissions';
 import { attendanceHistory, attendanceRate, attendanceStreak, badgeProgress, recordKey, scoreTotals, starsOf } from '../services/scope';
@@ -13,6 +13,7 @@ import { SCORE_KEYS, type Badge, type Guardian, type Student } from '../types';
 import { AttendanceToggle } from './AttendanceToggle';
 import { BadgeMedal } from './BadgeMedal';
 import { DeleteStudent } from './DeleteStudent';
+import { moveToClass, otherClass } from './MoveClass';
 import { Presence } from './Presence';
 import { StarButton } from './StarButton';
 import { StudentForm } from './StudentForm';
@@ -54,7 +55,8 @@ function Content({ student, onClose }: { student: Student; onClose: () => void }
         <ClassPill klass={student.klass} />
       </div>
       {manage && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="quiet" className="w-full" onClick={() => moveToClass([student], otherClass(student.klass))}><ArrowRightLeft size={17} /> {t(`Pindah ke ${CLASS_LABEL[otherClass(student.klass)]}`, `Move to ${CLASS_LABEL[otherClass(student.klass)]}`)}</Button>
           <Button variant="quiet" className="flex-1" onClick={() => setEditing(true)}><Pencil size={17} /> {t('Ubah nama dan data', 'Edit name and details')}</Button>
           <Button variant="danger" onClick={() => setDeleting(true)}><Trash2 size={17} /> {t('Hapus', 'Delete')}</Button>
         </div>
