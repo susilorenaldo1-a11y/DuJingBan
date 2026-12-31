@@ -19,6 +19,7 @@ export type Action =
   | 'kas.manage'
   | 'parent.preview'
   | 'access.manage'
+  | 'announcement.manage'
   | 'message.send';
 
 const STAFF: Action[] = ['task.move', 'attendance.edit', 'staff.attendance', 'student.view', 'student.score', 'star.award', 'badge.award', 'note.write'];
@@ -36,6 +37,7 @@ const GRANTS: Record<Role, ReadonlySet<Action>> = {
     'kas.manage',
     'parent.preview',
     'access.manage',
+    'announcement.manage',
   ]),
   mc: new Set(STAFF),
   fumc: new Set(STAFF),

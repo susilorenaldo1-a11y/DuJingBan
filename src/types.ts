@@ -169,6 +169,18 @@ export interface ParentMessage {
   studentId: string;
   date: DayKey;
   text: string;
+  /** The parent changed it after sending. */
+  edited?: boolean;
+}
+
+export interface Announcement {
+  id: string;
+  date: DayKey;
+  title: string;
+  body: string;
+  /** `all` also reaches the parents. */
+  audience: 'all' | 'staff';
+  pinned: boolean;
 }
 
 export interface Database {
@@ -193,6 +205,7 @@ export interface Database {
   kas: KasEntry[];
   parents: ParentAccount[];
   parentMessages: ParentMessage[];
+  announcements: Announcement[];
   teacherPhone: string;
 }
 

@@ -6,6 +6,7 @@ import { Field, Select } from './components/ui';
 import { t } from './lib/i18n';
 import { Access } from './pages/Access';
 import { Agenda } from './pages/Agenda';
+import { Announcements } from './pages/Announcements';
 import { AttendancePage } from './pages/Attendance';
 import { Board } from './pages/Board';
 import { Evaluations, Kas, Prospects } from './pages/HeadLists';
@@ -64,7 +65,7 @@ export function App() {
     <>
       <Shell page={page} onPage={go}>
         {session.role === 'parent' ? (
-          <ParentHome />
+          page === 'announcements' && session.parentId ? <Announcements /> : <ParentHome />
         ) : (
           <div key={key}>
             {page === 'home' && <Home onOpenStudent={setStudentId} go={go} />}
@@ -79,6 +80,7 @@ export function App() {
             {page === 'kas' && <Kas />}
             {page === 'portal' && <PortalPreview />}
             {page === 'access' && <Access />}
+            {page === 'announcements' && <Announcements />}
           </div>
         )}
       </Shell>

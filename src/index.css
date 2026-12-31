@@ -155,7 +155,19 @@
   transform: scale(0.96);
 }
 
+.wiggle {
+  animation: wiggle 420ms var(--ease-out);
+}
+@keyframes wiggle {
+  20% { transform: rotate(-9deg) scale(1.08); }
+  50% { transform: rotate(7deg) scale(1.08); }
+  75% { transform: rotate(-3deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .wiggle {
+    animation: none;
+  }
   .sheet,
   .modal,
   .popover {

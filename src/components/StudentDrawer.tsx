@@ -12,9 +12,11 @@ import { attendanceHistory, attendanceRate, attendanceStreak, badgeProgress, rec
 import { SCORE_KEYS, type Badge, type Guardian, type Student } from '../types';
 import { AttendanceToggle } from './AttendanceToggle';
 import { BadgeMedal } from './BadgeMedal';
+import { DeleteStudent } from './DeleteStudent';
+import { Presence } from './Presence';
 import { StarButton } from './StarButton';
 import { StudentForm } from './StudentForm';
-import { Avatar, Button, buttonClass, ClassPill, ConfirmModal, Field, IconButton, Input, Modal, Segmented, Select, Sheet, Textarea } from './ui';
+import { Avatar, Button, buttonClass, ClassPill, Field, IconButton, Input, Modal, Segmented, Select, Sheet, Textarea } from './ui';
 
 type Tab = 'rewards' | 'attendance' | 'scores' | 'profile';
 
@@ -36,6 +38,7 @@ function Content({ student, onClose }: { student: Student; onClose: () => void }
   const [tab, setTab] = useState<Tab>('rewards');
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const manage = can(session.role, 'student.edit');
   const history = attendanceHistory(db, student.id);
   const rate = attendanceRate(history);
   const age = ageFrom(student.dob);
@@ -50,6 +53,12 @@ function Content({ student, onClose }: { student: Student; onClose: () => void }
         </div>
         <ClassPill klass={student.klass} />
       </div>
+      {manage && (
+        <div className="flex gap-2">
+          <Button variant="quiet" className="flex-1" onClick={() => setEditing(true)}><Pencil size={17} /> {t('Ubah nama dan data', 'Edit name and details')}</Button>
+          <Button variant="danger" onClick={() => setDeleting(true)}><Trash2 size={17} /> {t('Hapus', 'Delete')}</Button>
+        </div>
+      )}
 
       <dl className="grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-paper py-3 text-center">
         {[
@@ -79,27 +88,10 @@ function Content({ student, onClose }: { student: Student; onClose: () => void }
       {tab === 'rewards' && <Rewards student={student} />}
       {tab === 'attendance' && <AttendancePanel student={student} />}
       {tab === 'scores' && <ScorePanel student={student} />}
-      {tab === 'profile' && (
-        <>
-          <Profile student={student} />
-          {can(session.role, 'student.edit') && (
-            <div className="flex gap-2">
-              <Button variant="quiet" className="flex-1" onClick={() => setEditing(true)}><Pencil size={17} /> {t('Ubah data', 'Edit details')}</Button>
-              <Button variant="danger" onClick={() => setDeleting(true)}><Trash2 size={17} /> {t('Hapus', 'Delete')}</Button>
-            </div>
-          )}
-        </>
-      )}
+      {tab === 'profile' && <Profile student={student} />}
 
       <StudentForm open={editing} student={student} klass={student.klass} onClose={() => setEditing(false)} />
-      <ConfirmModal
-        open={deleting}
-        onClose={() => setDeleting(false)}
-        title={t(`Hapus ${displayName(student)}?`, `Delete ${displayName(student)}?`)}
-        body={t('Absen, poin, bintang dan lencananya juga terhapus dan tidak bisa dikembalikan.', 'Their attendance, points, stars and badges are deleted too. This cannot be undone.')}
-        action={t('Hapus murid', 'Delete student')}
-        onConfirm={() => { onClose(); data.deleteStudent(student.id); }}
-      />
+      <DeleteStudent student={student} open={deleting} onClose={() => setDeleting(false)} onDeleted={onClose} />
     </div>
   );
 }
@@ -295,6 +287,7 @@ function Profile({ student }: { student: Student }) {
         <ContactButton guardian={student.mother} student={student} label={t('WhatsApp Ibu', 'WhatsApp mother')} />
         <ContactButton guardian={student.father} student={student} label={t('WhatsApp Ayah', 'WhatsApp father')} />
       </div>
+      {session.role === 'head' && parent && <p className="flex flex-wrap items-center gap-x-2"><span className="font-medium">{t('Akun keluarga', 'Family account')} {parent.name}</span><Presence kind="parent" id={parent.id} /></p>}
       <dl className="divide-y divide-line rounded-2xl border border-line bg-paper">
         {rows.map(([k, v]) => (
           <div key={k} className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 px-3 py-2.5">

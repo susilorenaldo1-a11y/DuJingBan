@@ -1,4 +1,5 @@
 import type {
+  Announcement,
   Attendance,
   Badge,
   BadgeAward,
@@ -195,6 +196,12 @@ export const kasSummary = (db: Database) => {
   return { opening: db.kasOpening, income, expense, balance: db.kasOpening + income - expense };
 };
 
+/** Pinned first, then newest. Parents only get what is meant for them. */
+export const announcementsFor = (db: Database, role: Role): Announcement[] =>
+  db.announcements
+    .filter((a) => role !== 'parent' || a.audience === 'all')
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
 /* ---------- Parent scope ---------- */
 
 /** Everything a parent may see about one child. There are no contact details here by design. */
@@ -212,7 +219,7 @@ export interface ParentChild {
   scores: Record<ScoreKey, number>;
   badges: { badge: Badge; award?: Pick<BadgeAward, 'date' | 'note'>; progress?: BadgeProgress }[];
   timeline: { date: DayKey; status: Attendance; scores: Scores; classNote?: string }[];
-  messages: { id: string; date: DayKey; text: string }[];
+  messages: { id: string; date: DayKey; text: string; edited?: boolean }[];
 }
 
 export interface ParentView {
@@ -272,7 +279,7 @@ export const getParentChildView = (db: Database, parentId: string, on: DayKey = 
       }),
       messages: db.parentMessages
         .filter((m) => m.parentId === parentId && m.studentId === s.id)
-        .map(({ id, date, text }) => ({ id, date, text })),
+        .map(({ id, date, text, edited }) => ({ id, date, text, edited })),
     };
   });
 

@@ -1,6 +1,6 @@
 import { Pencil, Plus, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { BADGE_ICONS, BADGE_TONES, BadgeMedal } from '../components/BadgeMedal';
+import { BADGE_PICTURES, BADGE_TONES, BadgeCharacter, BadgeMedal } from '../components/BadgeMedal';
 import { Suggestions } from '../components/Suggestions';
 import { Button, Card, cx, Field, IconButton, Input, Modal, PageTitle, Pill, Select } from '../components/ui';
 import { SCORE_LABEL, t } from '../lib/i18n';
@@ -110,10 +110,9 @@ function BadgeForm({ badge, onDone }: { badge?: Badge; onDone: () => void }) {
         ))}
       </div>
       <div role="group" aria-label={t('Gambar', 'Picture')} className="flex flex-wrap gap-1.5">
-        {(Object.keys(BADGE_ICONS) as BadgeIcon[]).map((x) => {
-          const Icon = BADGE_ICONS[x];
-          return <button key={x} type="button" aria-label={x} aria-pressed={icon === x} onClick={() => setIcon(x)} className={cx('press grid size-11 place-items-center rounded-xl border', icon === x ? 'border-jade bg-jade-wash text-jade-deep' : 'border-line')}><Icon size={20} /></button>;
-        })}
+        {BADGE_PICTURES.map((x) => (
+          <button key={x} type="button" aria-label={x} aria-pressed={icon === x} onClick={() => setIcon(x)} className={cx('press grid size-14 place-items-center rounded-2xl border-2', icon === x ? 'border-jade bg-jade-wash' : 'border-line')}><BadgeCharacter icon={x} size={42} /></button>
+        ))}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
         <Field label={t('Disarankan berdasarkan', 'Suggest based on')}>

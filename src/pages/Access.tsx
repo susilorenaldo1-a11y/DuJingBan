@@ -1,6 +1,7 @@
 import { Copy, MessageCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { Presence } from '../components/Presence';
 import { Button, buttonClass, Card, ConfirmModal, Empty, Field, IconButton, Input, Modal, PageTitle, Pill } from '../components/ui';
 import { shortName, showCode } from '../lib/format';
 import { t } from '../lib/i18n';
@@ -49,7 +50,7 @@ export function Access() {
       </div>
       <Card className="divide-y divide-line !p-0">
         {db.staff.map((s) => (
-          <Person key={s.id} name={s.name} code={s.code} detail={s.isHead ? <Pill tone="jade">{t('Ketua', 'Head')}</Pill> : undefined} onReset={() => askReset('staff', s.id, s.name)}>
+          <Person key={s.id} name={s.name} code={s.code} detail={s.isHead ? <Pill tone="jade">{t('Ketua', 'Head')}</Pill> : undefined} presence={<Presence kind="staff" id={s.id} />} onReset={() => askReset('staff', s.id, s.name)}>
             <IconButton label={t(`Ubah ${s.name}`, `Edit ${s.name}`)} onClick={() => setEditing(s)}><Pencil size={17} /></IconButton>
           </Person>
         ))}
@@ -62,7 +63,7 @@ export function Access() {
           {db.parents.map((p) => {
             const children = childrenOf(db, p.id);
             return (
-              <Person key={p.id} name={p.name} phone={p.phone} code={p.code} onReset={() => askReset('parent', p.id, p.name)}
+              <Person key={p.id} name={p.name} phone={p.phone} code={p.code} presence={<Presence kind="parent" id={p.id} />} onReset={() => askReset('parent', p.id, p.name)}
                 detail={<span className="text-[15px] text-soft">{children.length ? children.map(shortName).join(', ') : t('Belum ada anak', 'No children yet')}</span>}>
                 {!children.length && (
                   <IconButton label={t(`Hapus ${p.name}`, `Delete ${p.name}`)} onClick={() => setConfirming({
@@ -103,7 +104,7 @@ export function Access() {
   );
 }
 
-function Person({ name, detail, code, phone = '', onReset, children }: { name: string; detail?: ReactNode; code?: string; phone?: string; onReset: () => void; children?: ReactNode }) {
+function Person({ name, detail, presence, code, phone = '', onReset, children }: { name: string; detail?: ReactNode; presence: ReactNode; code?: string; phone?: string; onReset: () => void; children?: ReactNode }) {
   const copy = () =>
     navigator.clipboard.writeText(invitation(name, code!)).then(
       () => toast(t('Undangan disalin', 'Invitation copied')),
@@ -114,6 +115,7 @@ function Person({ name, detail, code, phone = '', onReset, children }: { name: s
       <div className="min-w-0 flex-1 basis-48">
         <p className="flex flex-wrap items-center gap-x-2 font-semibold">{name} {detail}</p>
         <p className="font-mono text-[15px] text-soft">{code ? showCode(code) : t('Kode sedang dibuat…', 'Making the code…')}</p>
+        {presence}
       </div>
       <div className="flex">
         {code && (

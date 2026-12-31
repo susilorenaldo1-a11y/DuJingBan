@@ -57,6 +57,9 @@ How it works:
 - A change is sent about half a second after it is made. Other teachers' devices pick it up within about ten seconds,
   parents' within about a minute or when they reopen the page.
 - Without a connection, changes wait in the open page and are sent once it is back. Closing the page first loses them.
+- Open apps send a heartbeat every 40 seconds. Teachers see when each teacher was last here, the Ketua also each family.
+- Everyone reads Pengumuman; only the Ketua writes there. Parents may edit and delete their own messages.
+- Run a new migration before deploying the app version that needs it.
 - A new code for someone signs them out on every device.
 - `supabase/access.test.ts` runs the real migrations in an in-process Postgres and checks every role.
 

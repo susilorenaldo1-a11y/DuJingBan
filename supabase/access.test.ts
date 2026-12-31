@@ -87,11 +87,13 @@ beforeAll(async () => {
   await as('teacher', 'select public.redeem_code($1)', [codes.find((c) => c.staff_id === 'bayu')!.code]);
   await as('melati', 'select public.redeem_code($1)', [codes.find((c) => c.parent_id === 'melati')!.code]);
   await as('sakura', 'select public.redeem_code($1)', [codes.find((c) => c.parent_id === 'sakura')!.code]);
-  await pg.query(`insert into public.parent_messages values ('m1', 'sakura', 's11', '2026-12-20', 'PESAN SAKURA')`);
+  await pg.query(`insert into public.parent_messages values ('m9', 'sakura', 's11', '2026-12-20', 'PESAN SAKURA')`);
+  const [m] = seed.parentMessages;
+  await as('melati', 'select public.send_parent_message($1, $2, $3, $4)', [m.id, m.studentId, m.text, m.date]);
 }, 120_000);
 
 const TABLES = ['staff', 'parents', 'sundays', 'students', 'attendance', 'staff_attendance', 'scores', 'stars', 'badges', 'awards', 'tasks',
-  'evaluations', 'prospects', 'kas', 'parent_messages', 'settings', 'access_codes'];
+  'evaluations', 'prospects', 'kas', 'parent_messages', 'settings', 'access_codes', 'announcements'];
 
 describe('round trip', () => {
   it('gives the Ketua back exactly what was saved', async () => {
@@ -156,8 +158,63 @@ describe('parents', () => {
   it('can write only about their own child', async () => {
     const send = 'select public.send_parent_message($1, $2, $3, $4)';
     await as('melati', send, ['m2', 's1', ' Halo ', NOW]);
-    expect(fromSnapshot((await load('melati'))!).parentMessages.map((m) => m.text)).toEqual(['Halo']);
+    expect(fromSnapshot((await load('melati'))!).parentMessages.map((m) => m.text)).toContain('Halo');
     await expect(as('melati', send, ['m3', 's11', 'x', NOW])).rejects.toThrow('Not your child');
+  });
+});
+
+describe('parents\' messages', () => {
+  const edit = (user: User, id: string, text: string) => as(user, 'select public.edit_parent_message($1, $2)', [id, text]);
+  const remove = (user: User, id: string) => as(user, 'select public.delete_parent_message($1)', [id]);
+  const message = async (id: string) => fromSnapshot((await load('head'))!).parentMessages.find((m) => m.id === id);
+  it('are changed and deleted only by the parent who wrote them', async () => {
+    await as('melati', 'select public.send_parent_message($1, $2, $3, $4)', ['own', 's1', 'Lama', NOW]);
+    expect(await message('own')).toMatchObject({ text: 'Lama', edited: false });
+    for (const other of ['sakura', 'teacher', 'stranger'] as const) {
+      await expect(edit(other, 'own', 'x')).rejects.toThrow('Not your message');
+      await remove(other, 'own');
+    }
+    expect(await message('own')).toMatchObject({ text: 'Lama', edited: false });
+    await edit('melati', 'own', ' Baru ');
+    expect(await message('own')).toMatchObject({ text: 'Baru', edited: true });
+    await remove('melati', 'own');
+    expect(await message('own')).toBeUndefined();
+  });
+});
+
+describe('announcements', () => {
+  it('are written by the Ketua, and parents get only theirs', async () => {
+    const titles = async (u: User) => fromSnapshot((await load(u))!).announcements.map((a) => a.title).sort();
+    const all = seed.announcements.map((a) => a.title).sort();
+    expect(await titles('head')).toEqual(all);
+    expect(await titles('teacher')).toEqual(all);
+    expect(await titles('melati')).toEqual(seed.announcements.filter((a) => a.audience === 'all').map((a) => a.title).sort());
+    for (const u of ['teacher', 'melati'] as const) {
+      await expect(as(u, `insert into public.announcements (id, date, title) values ('x', '2026-12-20', 'x')`)).rejects.toThrow(/row-level security/);
+      await as(u, `delete from public.announcements where id = 'a1'`);
+    }
+    expect(await titles('head')).toEqual(all);
+  });
+});
+
+describe('last seen', () => {
+  const beat = async (u: User) => (await as<{ p: { kind: string; id: string; seconds: number }[] }>(u, 'select public.heartbeat() as p'))[0].p;
+  it('shows teachers to teachers, families only to the Ketua, and nothing to parents', async () => {
+    expect(await beat('melati')).toEqual([]);
+    expect(await beat('stranger')).toEqual([]);
+    expect(await beat('teacher')).toEqual([{ kind: 'staff', id: 'bayu', seconds: 0 }]);
+    await pg.exec(`update private.presence set last_seen = now() - interval '5 minutes' where parent_id = 'melati'`);
+    const all = await beat('head');
+    expect(all).toHaveLength(3);
+    expect(all).toContainEqual({ kind: 'parent', id: 'melati', seconds: 300 });
+    await expect(as('teacher', 'select * from private.presence')).rejects.toThrow(/permission denied/);
+    await expect(as('anon', 'select public.heartbeat()')).rejects.toThrow(/permission denied/);
+  });
+  it('does not make other devices reload', async () => {
+    const rev = async () => (await as('head', 'select public.data_revision() as r'))[0].r;
+    const before = await rev();
+    await beat('melati');
+    expect(await rev()).toBe(before);
   });
 });
 
