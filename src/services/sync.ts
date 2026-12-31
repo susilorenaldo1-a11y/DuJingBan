@@ -22,6 +22,7 @@ const TABLES = [
   { name: 'evaluations', field: 'evaluations', key: ['id'] },
   { name: 'prospects', field: 'prospects', key: ['id'] },
   { name: 'kas', field: 'kas', key: ['id'] },
+  { name: 'announcements', field: 'announcements', key: ['id'] },
 ] as const satisfies { name: string; field: keyof Database; key: string[] }[];
 
 const SETTINGS = ['starReasons', 'teacherPhone', 'kasOpening'] as const;
@@ -43,7 +44,7 @@ export interface Snapshot {
 
 export const emptyDb = (): Database => ({
   version: DB_VERSION, staff: [], sundays: [], students: [], attendance: {}, staffAttendance: {}, scores: {}, stars: [], starReasons: [],
-  badges: [], awards: [], tasks: [], evaluations: [], prospects: [], kasOpening: 0, kas: [], parents: [], parentMessages: [], teacherPhone: '',
+  badges: [], awards: [], tasks: [], evaluations: [], prospects: [], kasOpening: 0, kas: [], parents: [], parentMessages: [], announcements: [], teacherPhone: '',
 });
 
 /** Whatever the server left out, because this person may not see it, stays empty. */
@@ -67,6 +68,7 @@ export const fromSnapshot = ({ db: raw }: Pick<Snapshot, 'db'>): Database => {
     prospects: list('prospects'),
     kas: list('kas'),
     parentMessages: list('parent_messages'),
+    announcements: list('announcements'),
     attendance: (raw.attendance as Record<string, Attendance> | null) ?? {},
     staffAttendance: (raw.staff_attendance as Record<string, StaffAttendance> | null) ?? {},
     scores: (raw.scores as Record<string, Scores> | null) ?? {},

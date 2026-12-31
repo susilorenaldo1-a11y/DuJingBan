@@ -51,8 +51,8 @@ function Form({ student, klass, onClose }: { student?: Student; klass: ClassId; 
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      {text('name', t('Nama lengkap', 'Full name'), student?.name, { required: true })}
-      <div className="grid grid-cols-2 gap-3">
+      {text('name', t('Nama lengkap', 'Full name'), student?.name, { required: true, maxLength: 120, pattern: '.*\\S.*' })}
+      <div className="grid gap-3 min-[400px]:grid-cols-2">
         {text('hanzi', t('Nama Mandarin', 'Chinese name'), student?.hanzi)}
         {text('nickname', t('Nama panggilan', 'Nickname'), student?.nickname)}
         <Field label="Du Jing">
@@ -72,7 +72,7 @@ function Form({ student, klass, onClose }: { student?: Student; klass: ClassId; 
       </div>
       {text('school', t('Sekolah', 'School'), student?.school)}
       {text('address', t('Alamat Rumah', 'Home address'), student?.address)}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 min-[400px]:grid-cols-2">
         {text('fName', 'Ayah', student?.father.name)}
         {text('fStrata', 'Strata Ayah', student?.father.strata)}
         {text('mName', 'Ibu', student?.mother.name)}

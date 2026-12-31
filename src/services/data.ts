@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import type {
+  Announcement,
   Attendance,
   Badge,
   Database,
@@ -58,15 +59,18 @@ const write = (key: string, value: unknown) => {
 
 const loadDb = (): Database => {
   const saved = read<Database>(DB_KEY);
-  // Version 2 added the teachers' own attendance, version 3 access codes and family links. Everything already entered is kept.
+  // Version 2 added the teachers' own attendance, version 3 access codes and family links, version 4 announcements. Everything already entered is kept.
   if (saved && saved.version < DB_VERSION) {
     const seed = createSeed();
     return {
       ...saved,
       version: DB_VERSION,
-      staffAttendance: saved.staffAttendance ?? seed.staffAttendance,
-      staff: seed.staff,
-      students: saved.students.map((x) => ({ ...x, parentId: familyByPhone(saved.parents, x)?.id })),
+      announcements: seed.announcements,
+      ...(saved.version < 3 && {
+        staffAttendance: saved.staffAttendance ?? seed.staffAttendance,
+        staff: seed.staff,
+        students: saved.students.map((x) => ({ ...x, parentId: familyByPhone(saved.parents, x)?.id })),
+      }),
     };
   }
   return saved?.version === DB_VERSION ? saved : createSeed();
@@ -82,7 +86,17 @@ interface State {
   me?: Snapshot['me'];
   /** True while changes on this device have not reached the server because the connection failed. */
   offline: boolean;
+  /** When each person last had the app open, in this device's time. Keyed by `staff|id` or `parent|id`. */
+  presence: Record<string, number>;
 }
+
+/** A few made-up times, so the demo shows every kind of status. */
+const demoPresence = (db: Database): Record<string, number> => {
+  const minutes = [0, 0, 12, 180, 1_500, 9_000];
+  const times = (kind: string, list: { id: string }[], from: number) =>
+    list.slice(0, 6).map(({ id }, i) => [`${kind}|${id}`, Date.now() - minutes[(i + from) % minutes.length] * 60_000] as const);
+  return Object.fromEntries([...times('staff', db.staff, 0), ...times('parent', db.parents, 1)]);
+};
 
 const savedSession = read<Session>(SESSION_KEY) ?? { role: 'head', lang: 'id' };
 
@@ -91,7 +105,9 @@ let state: State = {
   session: savedSession,
   access: isShared ? 'loading' : 'signed-in',
   offline: false,
+  presence: {},
 };
+if (!isShared) state.presence = demoPresence(state.db);
 
 const update = (changes: Partial<State>) => {
   state = { ...state, ...changes };
@@ -177,7 +193,7 @@ const signedOut = () => {
   clearTimeout(pushTimer);
   revision = null;
   confirmed = emptyDb();
-  update({ db: confirmed, me: undefined, access: 'signed-out', offline: false });
+  update({ db: confirmed, me: undefined, access: 'signed-out', offline: false, presence: {} });
 };
 
 /** The roles this person can open. Teachers swap between MC and Fu MC, because the roster changes every week. */
@@ -204,7 +220,9 @@ const reload = async (force = false) => {
     role: known ? state.session.role : startingRole(me, confirmed),
     parentId: me.kind === 'parent' ? me.id : undefined,
   };
+  const entering = state.access !== 'signed-in';
   update({ db: confirmed, me, session, access: 'signed-in' });
+  if (entering) void beat();
 };
 
 let checking = false;
@@ -220,6 +238,23 @@ const checkForNews = async () => {
     if (!state.offline) update({ offline: true });
   } finally {
     checking = false;
+  }
+};
+
+const BEAT_EVERY = 40_000;
+/** Two missed beats and a little: long enough for a slow connection, short enough to be true. */
+export const ONLINE_FOR = 100_000;
+
+const beat = async () => {
+  if (state.access !== 'signed-in' || document.hidden) return;
+  const who = state.me?.id;
+  try {
+    const seen = (await remote.heartbeat()) ?? [];
+    if (state.me?.id !== who) return;
+    update({ presence: Object.fromEntries(seen.map((p) => [`${p.kind}|${p.id}`, Date.now() - p.seconds * 1000])) });
+  } catch {
+    // Only a status: the next beat tries again. Re-render so an old "online" does not linger.
+    update({});
   }
 };
 
@@ -242,7 +277,11 @@ if (typeof window !== 'undefined' && isShared) {
     lastCheck = Date.now();
     void checkForNews();
   }, 2_000);
-  const wake = () => (unsent() ? void push() : void checkForNews());
+  setInterval(() => void beat(), BEAT_EVERY);
+  const wake = () => {
+    void (unsent() ? push() : checkForNews());
+    void beat();
+  };
   window.addEventListener('online', wake);
   document.addEventListener('visibilitychange', wake);
   window.addEventListener('beforeunload', (e) => unsent() && e.preventDefault());
@@ -485,6 +524,15 @@ export const data = {
     patch({ kas: state.db.kas.filter((k) => k.id !== id) });
   },
 
+  saveAnnouncement(draft: Draft<Announcement>) {
+    allow('announcement.manage');
+    patch({ announcements: upsert(state.db.announcements, withId<Announcement>(draft)) });
+  },
+  deleteAnnouncement(id: string) {
+    allow('announcement.manage');
+    patch({ announcements: state.db.announcements.filter((a) => a.id !== id) });
+  },
+
   /* Access and settings */
   saveStaff(draft: Draft<Staff>) {
     allow('access.manage');
@@ -533,9 +581,30 @@ export const data = {
     if (!parentId || !text.trim()) return;
     if (isShared) {
       await remote.sendMessage(uid(), studentId, text.trim(), today());
-      return checkForNews();
+      return reload(true);
     }
     patch({ parentMessages: [...state.db.parentMessages, { id: uid(), parentId, studentId, text: text.trim(), date: today() }] });
+  },
+  /** Parents change only what they wrote themselves. The server checks this too. */
+  async editParentMessage(id: string, text: string) {
+    allow('message.send');
+    const next = text.trim();
+    if (!next) return;
+    if (isShared) {
+      await remote.editMessage(id, next);
+      return reload(true);
+    }
+    const { parentId } = state.session;
+    patch({ parentMessages: state.db.parentMessages.map((m) => (m.id === id && m.parentId === parentId ? { ...m, text: next, edited: true } : m)) });
+  },
+  async deleteParentMessage(id: string) {
+    allow('message.send');
+    if (isShared) {
+      await remote.deleteMessage(id);
+      return reload(true);
+    }
+    const { parentId } = state.session;
+    patch({ parentMessages: state.db.parentMessages.filter((m) => m.id !== id || m.parentId !== parentId) });
   },
 
   activeSunday: () => activeSunday(state.db),

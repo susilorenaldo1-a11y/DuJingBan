@@ -1,5 +1,5 @@
 import { Popover } from '@base-ui/react/popover';
-import { CalendarDays, ChartColumn, Check, ChevronsUpDown, ClipboardCheck, CloudOff, Eye, House, KanbanSquare, KeyRound, LogOut, Menu, NotebookText, RotateCcw, Star, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ChartColumn, Check, ChevronsUpDown, ClipboardCheck, CloudOff, Eye, House, KanbanSquare, KeyRound, LogOut, Megaphone, Menu, NotebookText, RotateCcw, Star, UserPlus, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { roleLabel, t } from '../lib/i18n';
 import { toast } from 'sonner';
@@ -8,25 +8,27 @@ import { isShared } from '../services/remote';
 import type { Role } from '../types';
 import { ConfirmModal, cx, Sheet } from './ui';
 
-export type Page = 'home' | 'board' | 'attendance' | 'agenda' | 'recap' | 'students' | 'rewards' | 'evaluations' | 'prospects' | 'kas' | 'portal' | 'access';
+export type Page = 'home' | 'board' | 'attendance' | 'agenda' | 'recap' | 'students' | 'rewards' | 'evaluations' | 'prospects' | 'kas' | 'portal' | 'announcements' | 'access';
 
 const ICON: Record<Page, LucideIcon> = {
   home: House, board: KanbanSquare, attendance: ClipboardCheck, agenda: CalendarDays, recap: ChartColumn, students: Users,
-  rewards: Star, evaluations: NotebookText, prospects: UserPlus, kas: Wallet, portal: Eye, access: KeyRound,
+  rewards: Star, evaluations: NotebookText, prospects: UserPlus, kas: Wallet, portal: Eye, announcements: Megaphone, access: KeyRound,
 };
+
+const getRole = () => data.getState().session.role;
 
 const pageLabel = (p: Page) =>
   ({
     home: t('Beranda', 'Home'), board: t('Tugas', 'Tasks'), attendance: t('Absen', 'Attendance'), agenda: 'Agenda', recap: t('Rekap absen', 'Attendance recap'), students: t('Murid', 'Students'),
-    rewards: t('Bintang', 'Stars'), evaluations: t('Evaluasi', 'Evaluations'), prospects: t('Prospek', 'Prospects'), kas: 'Kas', portal: t('Portal orang tua', 'Parent portal'), access: t('Akses', 'Access'),
+    rewards: t('Bintang', 'Stars'), evaluations: t('Evaluasi', 'Evaluations'), prospects: t('Prospek', 'Prospects'), kas: 'Kas', portal: getRole() === 'parent' ? t('Perkembangan', 'Progress') : t('Portal orang tua', 'Parent portal'), announcements: t('Pengumuman', 'Announcements'), access: t('Akses', 'Access'),
   })[p];
 
 /** The first entry is where each role lands. Pages outside the list cannot be opened. */
 export const PAGES: Record<Role, Page[]> = {
-  head: ['home', 'board', 'attendance', 'agenda', 'recap', 'students', 'rewards', 'evaluations', 'prospects', 'kas', 'portal', 'access'],
-  mc: ['home', 'board', 'attendance', 'recap', 'agenda', 'students'],
-  fumc: ['home', 'attendance', 'board', 'recap', 'agenda', 'students'],
-  parent: ['portal'],
+  head: ['home', 'board', 'attendance', 'agenda', 'recap', 'students', 'rewards', 'evaluations', 'prospects', 'kas', 'portal', 'access', 'announcements'],
+  mc: ['home', 'board', 'attendance', 'recap', 'agenda', 'students', 'announcements'],
+  fumc: ['home', 'attendance', 'board', 'recap', 'agenda', 'students', 'announcements'],
+  parent: ['portal', 'announcements'],
 };
 
 export function Shell({ page, onPage, children }: { page: Page; onPage: (p: Page) => void; children: ReactNode }) {
@@ -35,12 +37,13 @@ export function Shell({ page, onPage, children }: { page: Page; onPage: (p: Page
   const pages = PAGES[session.role];
   const tabs = pages.length > 5 ? pages.slice(0, 4) : pages;
   const rest = pages.slice(tabs.length);
-  const parent = session.role === 'parent';
+  // The demo's family sign-in has nowhere to go yet.
+  const bare = session.role === 'parent' && !session.parentId;
   const open = (p: Page) => { setMore(false); onPage(p); };
 
   return (
-    <div className={cx('min-h-dvh', !parent && 'lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]')}>
-      {!parent && (
+    <div className={cx('min-h-dvh', !bare && 'lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]')}>
+      {!bare && (
         <aside className="sticky top-0 hidden h-dvh flex-col gap-1 overflow-y-auto border-r border-line bg-paper p-3 lg:flex">
           <Brand className="px-3 pt-3 pb-5" />
           <nav aria-label={t('Menu utama', 'Main menu')} className="flex flex-1 flex-col gap-0.5">
@@ -50,16 +53,16 @@ export function Shell({ page, onPage, children }: { page: Page; onPage: (p: Page
         </aside>
       )}
       <div className="min-w-0">
-        <header className={cx('flex items-center justify-between gap-3 border-b border-line bg-paper px-4 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-2', !parent && 'lg:hidden')}>
+        <header className={cx('flex items-center justify-between gap-3 border-b border-line bg-paper px-4 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-2', !bare && 'lg:hidden')}>
           <Brand />
           <RoleSwitcher onPage={onPage} />
         </header>
-        <main className={cx('mx-auto max-w-6xl px-4 pt-5 sm:px-6 lg:pt-8', parent ? 'pb-10' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12')}>
+        <main className={cx('mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:pt-8', bare ? 'pb-10' : 'pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] lg:pb-12')}>
           {offline && <p role="status" className="mb-4 flex items-center gap-2 rounded-xl bg-marigold-wash px-4 py-3 font-medium text-marigold-ink"><CloudOff size={18} className="shrink-0" /> {t('Tidak ada koneksi. Perubahan terkirim otomatis saat tersambung lagi, jangan tutup halaman ini.', 'No connection. Changes are sent once you are back online, so keep this page open.')}</p>}
           {children}
         </main>
       </div>
-      {!parent && (
+      {!bare && (
         <nav aria-label={t('Menu utama', 'Main menu')} className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-paper pb-[env(safe-area-inset-bottom,0px)] lg:hidden">
           {tabs.map((p) => <Tab key={p} icon={ICON[p]} label={p === 'recap' ? t('Rekap', 'Recap') : pageLabel(p)} active={p === page} onClick={() => open(p)} />)}
           {rest.length > 0 && <Tab icon={Menu} label={t('Lainnya', 'More')} active={rest.includes(page)} onClick={() => setMore(true)} />}

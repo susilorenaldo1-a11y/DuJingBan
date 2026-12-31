@@ -21,7 +21,7 @@ import { recordKey } from './scope';
  * 0800-0000-…, which cannot belong to a WhatsApp account. Never commit real records.
  */
 
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 /** Small deterministic generator, so the demo looks the same on every device. */
 const random = (seed: number) => () => {
@@ -338,7 +338,12 @@ export const createSeed = (now: DayKey = today()): Database => {
       { id: 'k4', date: lastDate, type: 'out', amount: 80_000, note: 'Perlengkapan prakarya' },
     ],
     parents: Object.values(F).map((f) => ({ id: f.key.toLowerCase(), name: f.mother.name, phone: f.mother.phone, code: f.key })),
-    parentMessages: [],
+    parentMessages: [{ id: 'm1', parentId: 'melati', studentId: 's1', date: lastDate, text: 'Terima kasih, An-an senang sekali dengan kelas minggu ini.', edited: false }],
+    announcements: [
+      { id: 'a1', date: lastDate, title: 'Bawa botol minum sendiri', body: 'Mulai Minggu depan anak-anak membawa botol minum dari rumah, ya.', audience: 'all', pinned: true },
+      { id: 'a2', date: addDays(lastDate, -7), title: 'Kelas dimulai pukul 09.00', body: 'Mohon datang 10 menit lebih awal supaya anak-anak sempat bersiap.', audience: 'all', pinned: false },
+      { id: 'a3', date: lastDate, title: 'Rapat guru setelah kelas', body: 'Kita membahas jadwal MC dan Fu MC.', audience: 'staff', pinned: false },
+    ],
     teacherPhone: phone(1),
   };
 };

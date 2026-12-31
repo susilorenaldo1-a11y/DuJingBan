@@ -72,6 +72,14 @@ export const remote = {
   async resetCode(kind: 'staff' | 'parent', id: string) {
     check(await (await connect()).rpc('reset_code', { owner_kind: kind, owner_id: id }));
   },
+  /** Tells the server this person is here. Teachers get back who was last here how many seconds ago. */
+  heartbeat: async () => check(await (await connect()).rpc('heartbeat')) as { kind: 'staff' | 'parent'; id: string; seconds: number }[],
+  async editMessage(id: string, text: string) {
+    check(await (await connect()).rpc('edit_parent_message', { message_id: id, message: text }));
+  },
+  async deleteMessage(id: string) {
+    check(await (await connect()).rpc('delete_parent_message', { message_id: id }));
+  },
   async sendMessage(id: string, studentId: string, text: string, date: string) {
     check(await (await connect()).rpc('send_parent_message', { message_id: id, child_id: studentId, message: text, on_date: date }));
   },

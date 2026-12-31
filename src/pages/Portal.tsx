@@ -1,9 +1,9 @@
-import { CalendarHeart, MessageCircle, Star, Ticket } from 'lucide-react';
+import { CalendarHeart, MessageCircle, Pencil, Star, Ticket, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { BadgeMedal } from '../components/BadgeMedal';
-import { Avatar, Button, buttonClass, Card, ClassPill, cx, Field, Input, Pill, Progress, Textarea } from '../components/ui';
-import { formatDay } from '../lib/dates';
+import { Avatar, Button, buttonClass, Card, ClassPill, ConfirmModal, cx, Field, IconButton, Input, Modal, Pill, Progress, Textarea } from '../components/ui';
+import { addDays, formatDay, today } from '../lib/dates';
 import { displayName, shortName } from '../lib/format';
 import { ATTENDANCE_LABEL, SCORE_LABEL, t } from '../lib/i18n';
 import { waLink } from '../lib/phone';
@@ -66,15 +66,13 @@ function Child({ child, view, preview }: { child: ParentChild; view: ParentView;
       <Card>
         <h2 className="text-xl font-bold">{earned.length ? t(`${earned.length} lencana sudah didapat`, `${earned.length} ${earned.length === 1 ? 'badge' : 'badges'} earned`) : t('Lencana pertama menunggu', 'The first badge is waiting')}</h2>
         {earned.length > 0 && (
-          <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {earned.map(({ badge, award }) => (
-              <li key={badge.id} className="flex items-center gap-4">
-                <BadgeMedal badge={badge} size={92} />
-                <div className="min-w-0">
-                  <h3 className="leading-snug font-bold">{badge.name}</h3>
-                  <p className="text-sm text-soft">{formatDay(award!.date, getLang())}</p>
-                  <p className="mt-0.5 text-[15px]">{award!.note || badge.description}</p>
-                </div>
+              <li key={badge.id} className="flex flex-col items-center rounded-3xl px-2.5 pt-4 pb-3.5 text-center" style={{ background: `var(--color-${badge.tone}-wash)` }}>
+                <WigglyBadge badge={badge} />
+                <h3 className="mt-2 leading-snug font-bold">{badge.name}</h3>
+                <p className="mt-0.5 text-[15px] leading-snug">{award!.note || badge.description}</p>
+                <p className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 text-sm text-soft">{award!.date >= addDays(today(), -14) && <Pill tone="coral">{t('Baru!', 'New!')}</Pill>}{formatDay(award!.date, getLang())}</p>
               </li>
             ))}
           </ul>
@@ -85,7 +83,7 @@ function Child({ child, view, preview }: { child: ParentChild; view: ParentView;
             <ul className="divide-y divide-line">
               {locked.map(({ badge, progress }) => (
                 <li key={badge.id} className="flex items-center gap-3 py-3">
-                  <BadgeMedal badge={badge} size={56} locked />
+                  <BadgeMedal badge={badge} size={64} locked />
                   <div className="min-w-0 flex-1">
                     <p className="flex justify-between gap-2 font-semibold"><span>{badge.name}</span>{progress && <span className="font-medium text-soft tabular-nums">{Math.min(progress.value, progress.target)}/{progress.target}</span>}</p>
                     <p className="mb-1.5 text-sm text-soft">{progress && progress.value >= progress.target ? t('Target tercapai! Menunggu guru.', 'Target reached! Waiting for the teacher.') : badge.description}</p>
@@ -154,6 +152,63 @@ function Child({ child, view, preview }: { child: ParentChild; view: ParentView;
   );
 }
 
+/** Tapping a badge makes it wiggle, just for fun. */
+function WigglyBadge({ badge }: { badge: ParentChild['badges'][number]['badge'] }) {
+  const [taps, setTaps] = useState(0);
+  return (
+    <button type="button" aria-label={badge.name} onClick={() => setTaps((n) => n + 1)} className="rounded-full">
+      <span key={taps} className={cx('block', taps > 0 && 'wiggle')}><BadgeMedal badge={badge} size={104} /></span>
+    </button>
+  );
+}
+
+type Message = ParentChild['messages'][number];
+
+function SentMessages({ messages, preview }: { messages: Message[]; preview?: boolean }) {
+  const [editing, setEditing] = useState<Message>();
+  const [deleting, setDeleting] = useState<Message>();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const run = async (work: Promise<void>, done: string) => {
+    setBusy(true);
+    try {
+      await work;
+      setEditing(undefined);
+      toast(done);
+    } catch {
+      toast.error(t('Belum berhasil. Periksa koneksi lalu coba lagi.', 'That did not work. Check your connection and try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {messages.length > 0 && <h3 className="mt-4 font-bold">{t('Pesan terkirim', 'Sent messages')}</h3>}
+      <ul className="divide-y divide-line">
+        {[...messages].reverse().map((m) => (
+          <li key={m.id} className="flex items-start gap-1 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-soft">{formatDay(m.date, getLang(), 'short')}{m.edited && `, ${t('diubah', 'edited')}`}</p>
+              <p className="break-words whitespace-pre-line">{m.text}</p>
+            </div>
+            {!preview && (
+              <>
+                <IconButton label={t('Ubah pesan', 'Edit message')} disabled={busy} onClick={() => { setText(m.text); setEditing(m); }}><Pencil size={17} /></IconButton>
+                <IconButton label={t('Hapus pesan', 'Delete message')} disabled={busy} onClick={() => setDeleting(m)}><Trash2 size={17} /></IconButton>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Modal open={Boolean(editing)} onClose={() => setEditing(undefined)} title={t('Ubah pesan', 'Edit message')}>
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} maxLength={2000} aria-label={t('Pesan untuk guru', 'Message the teacher')} />
+        <Button className="mt-3 w-full" disabled={busy || !text.trim()} onClick={() => editing && run(data.editParentMessage(editing.id, text), t('Pesan diubah.', 'Message updated.'))}>{t('Simpan', 'Save')}</Button>
+      </Modal>
+      <ConfirmModal open={Boolean(deleting)} onClose={() => setDeleting(undefined)} title={t('Hapus pesan ini?', 'Delete this message?')} body={t('Guru juga tidak bisa melihatnya lagi.', 'The teachers will no longer see it either.')} action={t('Hapus', 'Delete')} onConfirm={() => deleting && run(data.deleteParentMessage(deleting.id), t('Pesan dihapus.', 'Message deleted.'))} />
+    </>
+  );
+}
+
 function MessageTeacher({ child, view, preview }: { child: ParentChild; view: ParentView; preview?: boolean }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -186,7 +241,7 @@ function MessageTeacher({ child, view, preview }: { child: ParentChild; view: Pa
           {view.teacherPhone && <a className={buttonClass('primary', 'flex-1')} target="_blank" rel="noreferrer" href={waLink(view.teacherPhone, `Halo, saya ${view.parent.name}, orang tua ${displayName(child)}. ${text}`)}><MessageCircle size={18} /> WhatsApp</a>}
         </div>
       )}
-      {child.messages.length > 0 && <ul className="mt-3 divide-y divide-line">{child.messages.map((m) => <li key={m.id} className="py-2"><span className="text-sm text-soft">{formatDay(m.date, getLang(), 'short')}</span><br />{m.text}</li>)}</ul>}
+      <SentMessages messages={child.messages} preview={preview} />
     </Card>
   );
 }

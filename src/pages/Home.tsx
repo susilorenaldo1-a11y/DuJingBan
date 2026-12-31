@@ -2,6 +2,7 @@ import { ArrowRight, MessageCircle, Send } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { AttendanceList } from '../components/AttendanceList';
+import { Presence } from '../components/Presence';
 import { Suggestions } from '../components/Suggestions';
 import { CardBody } from '../components/TaskBoard';
 import { TaskSheet } from '../components/TaskSheet';
@@ -32,22 +33,23 @@ export function Home({ onOpenStudent, go }: { onOpenStudent: (id: string) => voi
           <ProgressNote />
           <ParentNotes onOpenStudent={onOpenStudent} />
           <ComingUp onAgenda={() => go('agenda')} />
+          <Team />
         </div>
       )}
       {session.role === 'mc' && (
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <MyTasks sunday={sunday} />
-          <div className="space-y-5"><Contacts sunday={sunday} /><ProgressNote /></div>
+          <div className="space-y-5"><Contacts sunday={sunday} /><ProgressNote /><Team /></div>
         </div>
       )}
       {session.role === 'fumc' && (
         <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <div className="space-y-5"><MyTasks sunday={sunday} /><div className="hidden lg:block"><ProgressNote /></div></div>
+          <div className="space-y-5"><MyTasks sunday={sunday} /><div className="hidden space-y-5 lg:block"><ProgressNote /><Team /></div></div>
           <section>
             <h2 className="mb-3 text-xl font-bold">{t('Absen', 'Attendance')} {formatDay(sunday.date, getLang(), 'short')}</h2>
             <AttendanceList date={sunday.date} onOpenStudent={onOpenStudent} />
           </section>
-          <div className="lg:hidden"><ProgressNote /></div>
+          <div className="space-y-5 lg:hidden"><ProgressNote /><Team /></div>
         </div>
       )}
     </div>
@@ -220,11 +222,29 @@ function ParentNotes({ onOpenStudent }: { onOpenStudent: (id: string) => void })
             <li key={m.id}>
               <button type="button" onClick={() => onOpenStudent(m.studentId)} className="block min-h-12 w-full py-2.5 text-left">
                 <span className="block font-medium break-words">{m.text}</span>
-                <span className="text-sm text-soft">{db.parents.find((p) => p.id === m.parentId)?.name}{student && `, ${shortName(student)}`}, {formatDay(m.date, getLang(), 'short')}</span>
+                <span className="text-sm text-soft">{db.parents.find((p) => p.id === m.parentId)?.name}{student && `, ${shortName(student)}`}, {formatDay(m.date, getLang(), 'short')}{m.edited && `, ${t('diubah', 'edited')}`}</span>
               </button>
             </li>
           );
         })}
+      </ul>
+    </Card>
+  );
+}
+
+/** Which teachers have the app open now, and when the others last did. */
+function Team() {
+  const { db } = useStore();
+  return (
+    <Card>
+      <h2 className="text-lg font-bold">{t('Tim guru', 'Teachers')}</h2>
+      <ul className="mt-1 divide-y divide-line">
+        {db.staff.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 py-2.5">
+            <span className="font-medium">{s.name}</span>
+            <Presence kind="staff" id={s.id} />
+          </li>
+        ))}
       </ul>
     </Card>
   );
